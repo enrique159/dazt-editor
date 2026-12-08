@@ -193,8 +193,8 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 #arbol .nodo.error { color: var(--rojo); white-space: normal; overflow-wrap: anywhere; }
 
 #area-editor { display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--editor); }
-#pestanas { display: flex; align-items: end; gap: 3px; flex: none; min-height: 48px; padding: 7px 10px 0; overflow-x: auto; overflow-y: hidden; background: var(--pestanas); border-bottom: 1px solid var(--borde); }
-.pestana { position: relative; display: flex; align-items: center; gap: 8px; flex: none; max-width: 230px; height: 40px; padding: 0 7px 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; color: var(--tenue); cursor: pointer; font-size: 12px; }
+#pestanas { display: flex; align-items: end; gap: 0; flex: none; min-height: 35px; padding: 0; overflow-x: auto; overflow-y: hidden; background: var(--pestanas); border-bottom: 1px solid var(--borde); }
+.pestana { position: relative; display: flex; align-items: center; gap: 7px; flex: none; max-width: 230px; height: 34px; padding: 0 8px 0 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 0; color: var(--tenue); cursor: pointer; font-size: 12px; }
 .pestana:hover { color: var(--texto); background: var(--hover); }
 .pestana.activa { color: var(--texto); background: var(--editor); border-color: var(--borde); }
 .pestana.activa::before { content: ""; position: absolute; top: -1px; left: 10px; right: 10px; height: 2px; border-radius: 2px; background: var(--verde); }

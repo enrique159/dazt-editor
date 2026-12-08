@@ -236,6 +236,15 @@ async fn git_accion(
                 .and_then(|ramas| serde_json::to_string(&ramas).map_err(|e| e.to_string())),
             "cambiar_rama" => git::cambiar_rama(&carpeta, valor, false).map(|_| String::new()),
             "crear_rama" => git::cambiar_rama(&carpeta, valor, true).map(|_| String::new()),
+            "ramas_detalle" => git::ramas_detalle(&carpeta)
+                .and_then(|ramas| serde_json::to_string(&ramas).map_err(|e| e.to_string())),
+            "stash_lista" => git::stash_lista(&carpeta)
+                .and_then(|guardados| serde_json::to_string(&guardados).map_err(|e| e.to_string())),
+            "stash_aplicar" => valor
+                .parse::<usize>()
+                .map_err(|_| "índice de guardado inválido".to_string())
+                .and_then(|indice| git::stash_aplicar(&carpeta, indice))
+                .map(|_| String::new()),
             "historial" => git::historial(&carpeta),
             "pull" => git::remoto(&carpeta, false),
             "push" => git::remoto(&carpeta, true),

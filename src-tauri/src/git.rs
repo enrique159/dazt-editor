@@ -225,6 +225,99 @@ pub fn cambiar_rama(carpeta: &str, rama: &str, crear: bool) -> Result<(), String
     }
 }
 
+/// Rama local con su último commit, ordenada por actividad reciente.
+#[derive(serde::Serialize)]
+pub struct RamaDetallada {
+    pub nombre: String,
+    pub autor: String,
+    pub fecha: i64,
+    pub asunto: String,
+}
+
+pub fn ramas_detalle(carpeta: &str) -> Result<Vec<RamaDetallada>, String> {
+    // `for-each-ref` no interpreta escapes en `--format`, así que se pide
+    // cada campo por separado con el mismo orden y se combinan por línea.
+    let carpeta = raiz(carpeta)?;
+    let campo = |atomo: &str| -> Result<Vec<String>, String> {
+        let formato = format!("--format=%({atomo})");
+        Ok(ejecutar(
+            &carpeta,
+            &[
+                "for-each-ref",
+                "--sort=-committerdate",
+                formato.as_str(),
+                "refs/heads",
+            ],
+        )?
+        .lines()
+        .map(str::to_string)
+        .collect())
+    };
+    let nombres = campo("refname:short")?;
+    let autores = campo("authorname")?;
+    let fechas = campo("committerdate:unix")?;
+    let asuntos = campo("subject")?;
+    if nombres.len() != autores.len()
+        || nombres.len() != fechas.len()
+        || nombres.len() != asuntos.len()
+    {
+        return Err("Git devolvió listas de ramas desalineadas".into());
+    }
+    Ok(nombres
+        .into_iter()
+        .zip(autores)
+        .zip(fechas)
+        .zip(asuntos)
+        .filter(|(((nombre, _), _), _)| !nombre.trim().is_empty())
+        .map(|(((nombre, autor), fecha), asunto)| RamaDetallada {
+            nombre,
+            autor,
+            fecha: fecha.parse().unwrap_or(0),
+            asunto,
+        })
+        .collect())
+}
+
+/// Entrada de `git stash list` para la pestaña de guardados.
+#[derive(serde::Serialize)]
+pub struct Guardado {
+    pub indice: usize,
+    pub autor: String,
+    pub fecha: i64,
+    pub mensaje: String,
+}
+
+pub fn stash_lista(carpeta: &str) -> Result<Vec<Guardado>, String> {
+    let carpeta = raiz(carpeta)?;
+    let salida = ejecutar(&carpeta, &["stash", "list", "--format=%an%x00%ct%x00%s"])?;
+    let mut guardados = Vec::new();
+    for (indice, linea) in salida.lines().enumerate() {
+        if linea.trim().is_empty() {
+            continue;
+        }
+        let mut partes = linea.split('\0');
+        guardados.push(Guardado {
+            indice,
+            autor: partes.next().unwrap_or("").to_string(),
+            fecha: partes.next().unwrap_or("0").parse().unwrap_or(0),
+            mensaje: partes.next().unwrap_or("").to_string(),
+        });
+    }
+    Ok(guardados)
+}
+
+pub fn stash_aplicar(carpeta: &str, indice: usize) -> Result<(), String> {
+    if indice > 999 {
+        return Err("índice de guardado inválido".into());
+    }
+    let carpeta = raiz(carpeta)?;
+    ejecutar(
+        &carpeta,
+        &["stash", "apply", &format!("stash@{{{indice}}}")],
+    )
+    .map(|_| ())
+}
+
 pub fn historial(carpeta: &str) -> Result<String, String> {
     ejecutar(
         carpeta,
@@ -280,6 +373,72 @@ mod tests {
             .contains("+contenido nuevo"));
         cambiar_rama(carpeta, "rama-prueba", true).unwrap();
         assert_eq!(estado(carpeta).unwrap().rama, "rama-prueba");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn ramas_detalle_ordena_y_describe() {
+        let dir = std::env::temp_dir().join(format!(
+            "dazt-git-ramas-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let carpeta = dir.to_str().unwrap();
+        ejecutar(carpeta, &["init", "-q"]).unwrap();
+        ejecutar(carpeta, &["config", "user.email", "test@example.invalid"]).unwrap();
+        ejecutar(carpeta, &["config", "user.name", "Prueba"]).unwrap();
+        fs::write(dir.join("base.txt"), "base\n").unwrap();
+        preparar(carpeta, "base.txt").unwrap();
+        confirmar(carpeta, "commit base").unwrap();
+        let primera = estado(carpeta).unwrap().rama;
+        // Los instantes Unix tienen resolución de un segundo: separar los
+        // commits para que el orden por fecha sea determinista.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        cambiar_rama(carpeta, "segunda", true).unwrap();
+        fs::write(dir.join("otra.txt"), "otra\n").unwrap();
+        preparar(carpeta, "otra.txt").unwrap();
+        confirmar(carpeta, "commit segunda").unwrap();
+        let detalle = ramas_detalle(carpeta).unwrap();
+        assert_eq!(detalle.len(), 2);
+        assert_eq!(detalle[0].nombre, "segunda");
+        assert_eq!(detalle[0].autor, "Prueba");
+        assert_eq!(detalle[0].asunto, "commit segunda");
+        assert!(detalle[0].fecha > 0);
+        assert_eq!(detalle[1].nombre, primera);
+        assert!(detalle[1].fecha <= detalle[0].fecha);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn stash_lista_y_aplicar() {
+        let dir = std::env::temp_dir().join(format!(
+            "dazt-git-stash-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let carpeta = dir.to_str().unwrap();
+        ejecutar(carpeta, &["init", "-q"]).unwrap();
+        ejecutar(carpeta, &["config", "user.email", "test@example.invalid"]).unwrap();
+        ejecutar(carpeta, &["config", "user.name", "Prueba"]).unwrap();
+        fs::write(dir.join("nota.txt"), "original\n").unwrap();
+        preparar(carpeta, "nota.txt").unwrap();
+        confirmar(carpeta, "base").unwrap();
+        assert!(stash_lista(carpeta).unwrap().is_empty());
+        fs::write(dir.join("nota.txt"), "cambiada\n").unwrap();
+        ejecutar(carpeta, &["stash", "push", "-m", "cambio temporal"]).unwrap();
+        let guardados = stash_lista(carpeta).unwrap();
+        assert_eq!(guardados.len(), 1);
+        assert_eq!(guardados[0].indice, 0);
+        assert_eq!(guardados[0].autor, "Prueba");
+        assert!(guardados[0].mensaje.contains("cambio temporal"));
+        stash_aplicar(carpeta, 0).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.join("nota.txt")).unwrap(),
+            "cambiada\n"
+        );
+        assert!(stash_aplicar(carpeta, 1000).is_err());
         fs::remove_dir_all(&dir).ok();
     }
 

@@ -24,7 +24,7 @@ import { dibujarArbol } from "./explorador";
 import { esTemaVisual } from "./temas";
 import { iniciarAjustes } from "./ajustes";
 import { fijarTemaIconos, iniciarIconos, temaIconosActual } from "./iconos";
-import { crearPanelGit, type EstadoGit } from "./git";
+import { crearMenuRamas, crearPanelGit, type EstadoGit } from "./git";
 import { crearPanelBusqueda } from "./busqueda";
 import { abrirSelector } from "./abrir-rapido";
 import { abrirPaleta } from "./paleta";
@@ -69,21 +69,26 @@ function nombreBase(ruta: string): string {
   return ruta.split(/[\\/]/).filter((parte) => parte.length > 0).pop() ?? ruta;
 }
 
+let ramaGit: string | null = null;
+
 function actualizarBarraTitulo(git: EstadoGit | null): void {
   const carpeta = $("proyecto-carpeta");
   const detalle = $("proyecto-git");
   if (!estado.carpeta) {
     carpeta.textContent = "Sin carpeta";
     detalle.hidden = true;
+    ramaGit = null;
     return;
   }
   carpeta.textContent = nombreBase(estado.carpeta);
   if (!git) {
     detalle.hidden = true;
+    ramaGit = null;
     return;
   }
   const worktree = nombreBase(git.raiz);
   detalle.hidden = false;
+  ramaGit = git.rama;
   detalle.textContent = worktree === carpeta.textContent ? `⑂ ${git.rama}` : `${worktree} ⑂ ${git.rama}`;
 }
 
@@ -114,7 +119,7 @@ function iniciarBarraTitulo(): void {
   let ultimoClicY = 0;
   $("barra-superior").addEventListener("mousedown", (evento) => {
     if (evento.button !== 0) return;
-    if ((evento.target as HTMLElement).closest("button")) return;
+    if ((evento.target as HTMLElement).closest("button, input, textarea")) return;
     const ahora = Date.now();
     const cerca = Math.abs(evento.clientX - ultimoClicX) < 6 && Math.abs(evento.clientY - ultimoClicY) < 6;
     if (ahora - ultimoClicBarra < 400 && cerca) {
@@ -630,7 +635,7 @@ function arrancar(): void {
   }
   refrescarPestanas();
   refrescarExplorador();
-  refrescarGit = crearPanelGit($("git"), () => estado.carpeta, ponerEstado, (ruta) => void abrirRuta(ruta), async (ruta) => {
+  const confirmarGit = async (ruta: string | null): Promise<boolean> => {
     const normalizar = (valor: string) => valor.replaceAll("\\", "/");
     const sucios = estado.tabs.filter((tab) => estaModificada(tab) && (ruta === null ||
       (tab.ruta !== null && normalizar(tab.ruta).endsWith(`/${normalizar(ruta)}`))));
@@ -638,7 +643,19 @@ function arrancar(): void {
     return await ask("Hay cambios sin guardar en el editor. Git trabaja con los archivos guardados en disco; continuar podría dejar el editor desactualizado. ¿Continuar?", {
       title: "Cambios sin guardar", kind: "warning", okLabel: "Continuar", cancelLabel: "Cancelar",
     });
-  }, (git) => actualizarBarraTitulo(git));
+  };
+  refrescarGit = crearPanelGit($("git"), () => estado.carpeta, ponerEstado, (ruta) => void abrirRuta(ruta), confirmarGit, (git) => actualizarBarraTitulo(git));
+  crearMenuRamas(
+    $("proyecto-git") as HTMLButtonElement,
+    $("menu-ramas"),
+    $("rama-nueva") as HTMLInputElement,
+    $("lista-ramas"),
+    () => estado.carpeta,
+    () => ramaGit,
+    ponerEstado,
+    () => confirmarGit(null),
+    async () => { await refrescarGit(); },
+  );
   void refrescarGit();
   const busqueda = crearPanelBusqueda($("busqueda"), () => estado.carpeta, async (resultado) => {
     if (await abrirRuta(resultado.ruta)) irAUbicacion(resultado.linea, resultado.columna);

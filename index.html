@@ -35,7 +35,18 @@
         </div>
         <div class="titulo-proyecto">
           <span id="proyecto-carpeta">Sin carpeta</span>
-          <span id="proyecto-git" hidden></span>
+          <span class="rama-actual">
+            <button id="proyecto-git" aria-haspopup="menu" aria-expanded="false" title="Ver y cambiar de rama" hidden></button>
+            <div id="menu-ramas" class="menu-ramas" role="dialog" aria-label="Ramas" hidden>
+              <div class="ramas-pestanas" role="tablist" aria-label="Ramas o guardados">
+                <button id="tab-ramas" type="button" role="tab" aria-selected="true" class="activa">Branches</button>
+                <button id="tab-guardados" type="button" role="tab" aria-selected="false">Stashes</button>
+              </div>
+              <input id="rama-nueva" class="ramas-filtro" placeholder="Cambiar o escribir para crear una rama…" aria-label="Filtrar ramas o escribir el nombre de una nueva" maxlength="100" autocomplete="off" spellcheck="false" />
+              <div id="titulo-ramas" class="ramas-seccion">Ramas locales</div>
+              <div id="lista-ramas" class="ramas-lista"></div>
+            </div>
+          </span>
         </div>
         <div class="barra-acciones">
           <button id="btn-ajustes" class="boton-icono" title="Ajustes" aria-label="Ajustes" aria-haspopup="menu" aria-expanded="false"><svg class="icono" aria-hidden="true"><use href="#i-ajustes"/></svg></button>

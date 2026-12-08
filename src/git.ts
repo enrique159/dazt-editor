@@ -217,3 +217,271 @@ export function crearPanelGit(
   dibujar();
   return refrescar;
 }
+
+interface RamaDetallada { nombre: string; autor: string; fecha: number; asunto: string }
+interface GuardadoStash { indice: number; autor: string; fecha: number; mensaje: string }
+
+/** "hace 7 horas", "ayer", "hace 3 días"… a partir de un instante Unix. */
+function haceTiempo(fecha: number): string {
+  const segundos = Math.max(0, Math.floor(Date.now() / 1000) - fecha);
+  if (segundos < 60) return "ahora mismo";
+  const minutos = Math.floor(segundos / 60);
+  if (minutos < 60) return `hace ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  if (dias === 1) return "ayer";
+  if (dias < 7) return `hace ${dias} días`;
+  const semanas = Math.floor(dias / 7);
+  if (semanas < 5) return `hace ${semanas} sem`;
+  const meses = Math.floor(dias / 30);
+  if (meses < 12) return `hace ${meses} meses`;
+  return `hace ${Math.floor(dias / 365)} años`;
+}
+
+/**
+ * Selector de ramas estilo Zed bajo la barra de título: pestañas
+ * Branches/Stashes, filtro que también crea, filas con autor, tiempo
+ * y último commit, y navegación con flechas + Enter.
+ */
+export function crearMenuRamas(
+  boton: HTMLButtonElement,
+  menu: HTMLElement,
+  entrada: HTMLInputElement,
+  lista: HTMLElement,
+  carpetaActual: () => string | null,
+  ramaActual: () => string | null,
+  alEstado: (mensaje: string) => void,
+  confirmarArchivos: () => Promise<boolean>,
+  alCambiar: () => Promise<void>,
+): void {
+  const tabRamas = menu.querySelector("#tab-ramas") as HTMLButtonElement;
+  const tabGuardados = menu.querySelector("#tab-guardados") as HTMLButtonElement;
+  const titulo = menu.querySelector("#titulo-ramas") as HTMLElement;
+  let modo: "ramas" | "guardados" = "ramas";
+  let ramas: RamaDetallada[] = [];
+  let guardados: GuardadoStash[] = [];
+  let visibles: HTMLButtonElement[] = [];
+  let foco = 0;
+
+  const cerrar = (): void => {
+    menu.hidden = true;
+    boton.setAttribute("aria-expanded", "false");
+  };
+
+  const invocarGit = async (accion: string, argumento: string | null): Promise<string> => {
+    const carpeta = carpetaActual();
+    if (!carpeta) throw new Error("sin carpeta");
+    return await invoke<string>("git_accion", {
+      carpeta, accion, argumento, fragmento: null, version: null,
+    });
+  };
+
+  const fila = (nombre: string, detalle: string, tituloFila: string, icono: string, extra = ""): HTMLButtonElement => {
+    const opcion = document.createElement("button");
+    opcion.type = "button";
+    opcion.className = `menu-opcion${extra}`;
+    opcion.title = tituloFila;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icono");
+    svg.setAttribute("aria-hidden", "true");
+    const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    uso.setAttribute("href", icono);
+    svg.append(uso);
+    const texto = document.createElement("span");
+    texto.className = "rama-texto";
+    const lineaNombre = document.createElement("span");
+    lineaNombre.className = "rama-nombre";
+    lineaNombre.textContent = nombre;
+    texto.append(lineaNombre);
+    if (detalle) {
+      const lineaDetalle = document.createElement("span");
+      lineaDetalle.className = "rama-detalle";
+      lineaDetalle.textContent = detalle;
+      texto.append(lineaDetalle);
+    }
+    opcion.append(svg, texto);
+    return opcion;
+  };
+
+  const marcarFoco = (): void => {
+    visibles.forEach((opcion, indice) => opcion.classList.toggle("foco", indice === foco));
+    visibles[foco]?.scrollIntoView({ block: "nearest" });
+  };
+
+  const dibujar = (): void => {
+    const filtro = entrada.value.trim().toLowerCase();
+    lista.replaceChildren();
+    visibles = [];
+    foco = 0;
+    const agregar = (opcion: HTMLButtonElement, alElegir: () => void): void => {
+      opcion.setAttribute("role", "option");
+      opcion.onclick = (evento) => {
+        evento.stopPropagation();
+        alElegir();
+      };
+      lista.append(opcion);
+      visibles.push(opcion);
+    };
+    if (modo === "ramas") {
+      titulo.textContent = "Ramas locales";
+      const actual = ramaActual();
+      const textoCrear = entrada.value.trim();
+      const existe = ramas.some((rama) => rama.nombre === textoCrear);
+      if (textoCrear && !existe) {
+        agregar(
+          fila(`Crear rama «${textoCrear}»`, "Desde la rama actual", `Crear ${textoCrear} y cambiar a ella`, "#i-plus"),
+          () => void cambiarA(textoCrear, true),
+        );
+      }
+      const coincidentes = ramas.filter((rama) =>
+        !filtro || rama.nombre.toLowerCase().includes(filtro) || rama.asunto.toLowerCase().includes(filtro));
+      if (!coincidentes.length && !(textoCrear && !existe)) {
+        lista.append(aviso("Sin ramas que coincidan."));
+      }
+      for (const rama of coincidentes) {
+        const esActual = rama.nombre === actual;
+        const detalle = [rama.autor, haceTiempo(rama.fecha), rama.asunto].filter(Boolean).join(" · ");
+        agregar(
+          fila(rama.nombre, detalle, esActual ? `Rama actual: ${rama.nombre}` : `Cambiar a ${rama.nombre}`, "#i-git", esActual ? " activa" : ""),
+          () => {
+            if (esActual) cerrar();
+            else void cambiarA(rama.nombre, false);
+          },
+        );
+      }
+    } else {
+      titulo.textContent = "Guardados";
+      const coincidentes = guardados.filter((guardado) =>
+        !filtro || guardado.mensaje.toLowerCase().includes(filtro) || guardado.autor.toLowerCase().includes(filtro));
+      if (!coincidentes.length) lista.append(aviso("Sin guardados todavía."));
+      for (const guardado of coincidentes) {
+        const detalle = [guardado.autor, haceTiempo(guardado.fecha)].filter(Boolean).join(" · ");
+        agregar(
+          fila(`stash@{${guardado.indice}} ${guardado.mensaje}`, detalle, `Aplicar guardado ${guardado.indice}`, "#i-git"),
+          () => void aplicarGuardado(guardado.indice),
+        );
+      }
+    }
+    marcarFoco();
+  };
+
+  const aviso = (texto: string): HTMLElement => {
+    const vacio = document.createElement("p");
+    vacio.className = "git-vacio";
+    vacio.textContent = texto;
+    return vacio;
+  };
+
+  const cambiarA = async (rama: string, nueva: boolean): Promise<void> => {
+    if (!rama) {
+      alEstado("error de Git: escribe el nombre de la rama");
+      return;
+    }
+    if (!(await confirmarArchivos())) return;
+    try {
+      await invocarGit(nueva ? "crear_rama" : "cambiar_rama", rama);
+      alEstado(nueva ? `rama creada: ${rama}` : `rama actual: ${rama}`);
+      cerrar();
+      await alCambiar();
+    } catch (error) {
+      alEstado(`error de Git: ${error}`);
+    }
+  };
+
+  const aplicarGuardado = async (indice: number): Promise<void> => {
+    if (!(await confirmarArchivos())) return;
+    try {
+      await invocarGit("stash_aplicar", String(indice));
+      alEstado(`guardado aplicado: stash@{${indice}}`);
+      cerrar();
+      await alCambiar();
+    } catch (error) {
+      alEstado(`error de Git: ${error}`);
+    }
+  };
+
+  const cargar = async (): Promise<void> => {
+    if (!carpetaActual()) {
+      alEstado("abre una carpeta con Git para ver sus ramas");
+      return;
+    }
+    try {
+      if (modo === "ramas") {
+        ramas = JSON.parse(await invocarGit("ramas_detalle", null)) as RamaDetallada[];
+      } else {
+        guardados = JSON.parse(await invocarGit("stash_lista", null)) as GuardadoStash[];
+      }
+    } catch {
+      alEstado("error de Git: no se pudo leer la lista");
+      return;
+    }
+    dibujar();
+  };
+
+  const fijarModo = (siguiente: "ramas" | "guardados"): void => {
+    modo = siguiente;
+    for (const [tab, activo] of [[tabRamas, modo === "ramas"], [tabGuardados, modo === "guardados"]] as const) {
+      tab.classList.toggle("activa", activo);
+      tab.setAttribute("aria-selected", String(activo));
+    }
+    entrada.placeholder = modo === "ramas"
+      ? "Cambiar o escribir para crear una rama…"
+      : "Filtrar guardados…";
+    entrada.value = "";
+    entrada.focus();
+    void cargar();
+  };
+
+  const abrir = async (): Promise<void> => {
+    if (!carpetaActual()) {
+      alEstado("abre una carpeta con Git para ver sus ramas");
+      return;
+    }
+    entrada.value = "";
+    menu.hidden = false;
+    boton.setAttribute("aria-expanded", "true");
+    entrada.focus();
+    await cargar();
+  };
+
+  boton.onclick = (evento) => {
+    evento.stopPropagation();
+    if (menu.hidden) void abrir();
+    else cerrar();
+  };
+  tabRamas.onclick = (evento) => {
+    evento.stopPropagation();
+    if (modo !== "ramas") fijarModo("ramas");
+    else entrada.focus();
+  };
+  tabGuardados.onclick = (evento) => {
+    evento.stopPropagation();
+    if (modo !== "guardados") fijarModo("guardados");
+    else entrada.focus();
+  };
+  entrada.oninput = () => dibujar();
+  entrada.onkeydown = (evento) => {
+    if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+      evento.preventDefault();
+      if (!visibles.length) return;
+      foco = (foco + (evento.key === "ArrowDown" ? 1 : visibles.length - 1)) % visibles.length;
+      marcarFoco();
+    } else if (evento.key === "Enter") {
+      evento.preventDefault();
+      visibles[foco]?.click();
+    } else if (evento.key === "Escape") {
+      evento.stopPropagation();
+      cerrar();
+      boton.focus();
+    }
+  };
+  document.addEventListener("click", (evento) => {
+    if (!menu.hidden && !menu.contains(evento.target as Node) && !boton.contains(evento.target as Node)) cerrar();
+  });
+  document.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Escape" || menu.hidden) return;
+    cerrar();
+    boton.focus();
+  });
+}

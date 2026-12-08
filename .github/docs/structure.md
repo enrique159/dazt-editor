@@ -19,6 +19,7 @@ dazt-editor/
 │   ├── lsp*.ts              Cliente LSP, proveedores y transporte
 │   ├── extensiones.ts       Panel y permisos de extensiones locales
 │   ├── explorador.ts        Árbol perezoso (comando listar_dir)
+│   ├── iconos.ts            Temas de iconos: Material, VS Code, Dazt
 │   ├── terminal.ts          xterm.js + eventos del PTY
 │   ├── temas.ts             Preferencia de tema y sincronización visual
 │   ├── sesion.ts            Formato y validación de sesión
@@ -41,6 +42,10 @@ dazt-editor/
 │       ├── ext_runtime.rs   Runtime WebAssembly aislado
 │       ├── archivos.rs      listar/leer/escribir + tests
 │       └── pty.rs           Sesión PTY + eventos + tests
+├── scripts/
+│   └── copiar-iconos.mjs    Copia SVG + WASM a public/iconos (predev/prebuild)
+├── public/
+│   └── iconos/              Material + vscode-icons + manifiesto (generado)
 ├── tests/                   Pruebas de recuperación de sesión del frontend
 ├── dist/                    Salida de Vite (generado, no versionar)
 └── .github/
@@ -59,6 +64,7 @@ dazt-editor/
 | Tocar el árbol de carpetas | `src/explorador.ts` |
 | Tocar la terminal | `src/terminal.ts` (vista) y `src-tauri/src/pty.rs` (proceso) |
 | Cambiar temas visuales | `src/temas.ts` + variables en `src/estilos.css` |
+| Cambiar iconos de archivo/carpeta | `src/iconos.ts` + `scripts/copiar-iconos.mjs` |
 | Tocar el panel Git | `src/git.ts` + `src-tauri/src/git.rs` |
 | Añadir un comando backend | `src-tauri/src/main.rs` + lógica en su módulo |
 | Añadir un permiso Tauri | `src-tauri/capabilities/default.json` |

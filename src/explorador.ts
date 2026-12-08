@@ -1,6 +1,15 @@
 /** Explorador de la carpeta: árbol perezoso con directorios primero. */
 
 import { invoke } from "@tauri-apps/api/core";
+import { iconoPara } from "./iconos";
+
+/** Icono de una entrada: imagen a color o símbolo integrado como repliegue. */
+function htmlIcono(referencia: string): string {
+  if (referencia.startsWith("#")) {
+    return `<svg class="icono" aria-hidden="true"><use href="${referencia}"></use></svg>`;
+  }
+  return `<img class="icono" aria-hidden="true" draggable="false" src="${referencia}" alt="">`;
+}
 
 export interface Entrada {
   nombre: string;
@@ -27,7 +36,7 @@ export function dibujarArbol(
   const titulo = raiz.split(/[\\/]/).filter(Boolean).pop() || raiz;
   const cab = document.createElement("div");
   cab.className = "nodo raiz";
-  cab.innerHTML = '<svg class="icono" aria-hidden="true"><use href="#i-folder"></use></svg><span class="nodo-nombre"></span>';
+  cab.innerHTML = `${htmlIcono(iconoPara(titulo, raiz, true, true))}<span class="nodo-nombre"></span>`;
   cab.querySelector(".nodo-nombre")!.textContent = titulo;
   cab.title = raiz;
   contenedor.appendChild(cab);
@@ -59,7 +68,7 @@ async function dibujarNivel(
     div.style.paddingLeft = `${8 + (nivel - 1) * 12}px`;
     if (e.es_dir) {
       const abierto = expandidos.has(e.ruta);
-      div.innerHTML = '<svg class="icono flecha" aria-hidden="true"><use href="#i-chevron"></use></svg><svg class="icono" aria-hidden="true"><use href="#i-folder"></use></svg><span class="nodo-nombre"></span>';
+      div.innerHTML = `<svg class="icono flecha" aria-hidden="true"><use href="#i-chevron"></use></svg>${htmlIcono(iconoPara(e.nombre, e.ruta, true, abierto))}<span class="nodo-nombre"></span>`;
       div.querySelector(".nodo-nombre")!.textContent = e.nombre;
       div.setAttribute("aria-expanded", String(abierto));
       div.title = e.ruta;
@@ -74,7 +83,7 @@ async function dibujarNivel(
         await dibujarNivel(contenedor, e.ruta, expandidos, nivel + 1, alAbrirArchivo, alCambiar);
       }
     } else {
-      div.innerHTML = '<svg class="icono flecha" aria-hidden="true"></svg><svg class="icono" aria-hidden="true"><use href="#i-file"></use></svg><span class="nodo-nombre"></span>';
+      div.innerHTML = `<svg class="icono flecha" aria-hidden="true"></svg>${htmlIcono(iconoPara(e.nombre, e.ruta, false, false))}<span class="nodo-nombre"></span>`;
       div.querySelector(".nodo-nombre")!.textContent = e.nombre;
       div.title = e.ruta;
       div.onclick = () => alAbrirArchivo(e.ruta);

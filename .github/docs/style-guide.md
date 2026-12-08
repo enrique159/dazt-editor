@@ -31,8 +31,11 @@ predeterminado.
 - Interfaz monoespaciada; editor a 13 px, controles y estado a 11–12 px.
 - La terminal usa Hack Nerd Font Mono si está instalada, con fuentes de
   respaldo monoespaciadas.
-- Los iconos son SVG de trazo, integrados en la aplicación y sin dependencias.
-  Los botones de solo icono tienen nombre accesible y descripción al pasar el cursor.
+- Los iconos de interfaz son SVG de trazo, integrados y sin dependencias.
+  Los de archivo y carpeta usan temas a color seleccionables (Material,
+  VS Code, Dazt) servidos desde `public/iconos/`; el tema Dazt reutiliza
+  los símbolos de trazo. Los botones de solo icono tienen nombre accesible
+  y descripción al pasar el cursor.
 
 ## Organización y estados
 

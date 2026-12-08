@@ -21,6 +21,7 @@ import {
   reemplazarEnVistas,
 } from "./editor";
 import { dibujarArbol } from "./explorador";
+import { esTemaIconos, fijarTemaIconos, iniciarIconos, leerTemaGuardado } from "./iconos";
 import { crearPanelGit, type EstadoGit } from "./git";
 import { crearPanelBusqueda } from "./busqueda";
 import { abrirSelector } from "./abrir-rapido";
@@ -330,6 +331,14 @@ function arrancar(): void {
     respaldo.programar();
   });
   const seleccionarTema = iniciarTemas(ponerEstado);
+  const selectorIconos = $("selector-iconos") as HTMLSelectElement;
+  selectorIconos.value = leerTemaGuardado();
+  selectorIconos.onchange = () => {
+    if (!esTemaIconos(selectorIconos.value)) return;
+    fijarTemaIconos(selectorIconos.value, ponerEstado);
+    refrescarExplorador();
+  };
+  void iniciarIconos(ponerEstado).then(() => refrescarExplorador());
   let divisionRecuperada: Sesion["division"];
   try {
     const sesion = leerSesion();

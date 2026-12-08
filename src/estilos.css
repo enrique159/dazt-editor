@@ -99,7 +99,10 @@ button[hidden], [hidden] { display: none !important; }
 
 #medio { display: flex; flex: 1; min-height: 0; }
 #explorador { display: flex; flex-direction: column; width: 236px; flex: 0 0 236px; min-width: 0; background: var(--panel); border-right: 1px solid var(--borde); }
-#explorador-cabecera { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--borde); }
+#explorador-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--borde); }
+.selector-iconos { max-width: 96px; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 5px; background: var(--panel-elevado); color: var(--texto-secundario); font: inherit; font-size: 11px; }
+.selector-iconos:hover { color: var(--texto); border-color: var(--acento-borde); }
+.selector-iconos:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
 .cabecera-etiqueta, .terminal-etiqueta { display: flex; align-items: center; gap: 9px; color: var(--texto-secundario); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .cabecera-etiqueta .icono { color: var(--cian); }
 #arbol { flex: 1; min-height: 0; overflow: auto; padding: 12px 8px; }
@@ -149,6 +152,7 @@ button[hidden], [hidden] { display: none !important; }
 #arbol .nodo.abierto { color: var(--texto); }
 #arbol .nodo.raiz { margin-bottom: 5px; color: var(--texto); font-weight: 700; }
 #arbol .nodo .icono { width: 15px; height: 15px; color: var(--cian); }
+#arbol .nodo img.icono { object-fit: contain; }
 #arbol .nodo .flecha { width: 12px; height: 12px; color: var(--tenue); }
 #arbol .nodo.abierto .flecha { transform: rotate(90deg); }
 #arbol .nodo-nombre { overflow: hidden; text-overflow: ellipsis; }

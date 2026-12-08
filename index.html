@@ -23,6 +23,7 @@
       <symbol id="i-restaurar" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4v10a2 2 0 0 1-2 2H8"/><rect x="4" y="8" width="12" height="12" rx="1"/></symbol>
       <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
       <symbol id="i-git" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+      <symbol id="i-puntos" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
       <symbol id="i-ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
     </svg>
     <div id="app">
@@ -69,36 +70,41 @@
             <span class="cabecera-etiqueta"><svg class="icono"><use href="#i-folder"/></svg> Explorador</span>
             <button id="btn-cerrar-carpeta" class="boton-icono" title="Cerrar carpeta" aria-label="Cerrar carpeta" hidden><svg class="icono"><use href="#i-close"/></svg></button>
           </div>
-          <nav class="panel-navegacion" aria-label="Panel lateral">
-            <button id="panel-archivos" class="activo" aria-pressed="true" title="Archivos" aria-label="Archivos"><svg class="icono" aria-hidden="true"><use href="#i-folder"/></svg></button>
-            <button id="panel-busqueda" aria-pressed="false" title="Buscar" aria-label="Buscar"><svg class="icono" aria-hidden="true"><use href="#i-buscar"/></svg></button>
-            <button id="panel-git" aria-pressed="false" title="Git" aria-label="Git"><svg class="icono" aria-hidden="true"><use href="#i-git"/></svg></button>
+          <nav id="panel-navegacion" class="panel-navegacion" aria-label="Panel lateral">
+            <button id="panel-archivos" data-herramienta class="activo" aria-pressed="true" title="Archivos" aria-label="Archivos"><svg class="icono" aria-hidden="true"><use href="#i-folder"/></svg></button>
+            <button id="panel-busqueda" data-herramienta aria-pressed="false" title="Buscar" aria-label="Buscar"><svg class="icono" aria-hidden="true"><use href="#i-buscar"/></svg></button>
+            <button id="panel-git" data-herramienta aria-pressed="false" title="Git" aria-label="Git"><svg class="icono" aria-hidden="true"><use href="#i-git"/></svg></button>
+            <button id="panel-mas" class="panel-mas" aria-haspopup="menu" aria-expanded="false" title="Más herramientas" aria-label="Más herramientas" hidden><svg class="icono" aria-hidden="true"><use href="#i-puntos"/></svg></button>
+            <div id="menu-herramientas" class="menu-herramientas" role="menu" aria-label="Herramientas" hidden></div>
           </nav>
           <div id="arbol"></div>
           <div id="busqueda" hidden></div>
           <div id="git" hidden></div>
         </aside>
+        <div id="redimensionador-lateral" title="Arrastrar para redimensionar el explorador"></div>
         <main id="area-editor">
           <div id="pestanas" aria-label="Archivos abiertos"></div>
           <div id="editor-contexto"><svg class="icono"><use href="#i-code"/></svg><span id="archivo-actual">sin título</span><span class="contexto-separador">/</span><span id="contexto-lenguaje">texto plano</span></div>
           <div id="editores"><div id="editor"></div><div id="editor-secundario" hidden></div></div>
+          <section id="panel-terminal" hidden aria-label="Terminal">
+            <div id="terminal-redimensionador" title="Arrastrar para redimensionar"></div>
+            <div id="terminal-cabecera">
+              <div id="terminal-pestanas" role="tablist" aria-label="Terminales"></div>
+              <div class="terminal-acciones">
+                <button id="btn-term-nueva" class="boton-icono" title="Nueva terminal" aria-label="Nueva terminal"><svg class="icono"><use href="#i-plus"/></svg></button>
+                <button id="btn-term-reiniciar" class="boton-icono" title="Reiniciar terminal" aria-label="Reiniciar terminal"><svg class="icono"><use href="#i-refresh"/></svg></button>
+                <button id="btn-term-limpiar" class="boton-icono" title="Limpiar terminal" aria-label="Limpiar terminal"><svg class="icono"><use href="#i-clear"/></svg></button>
+                <span class="acciones-separador"></span>
+                <button id="btn-term-ocultar" class="boton-icono" title="Ocultar terminal" aria-label="Ocultar terminal"><svg class="icono"><use href="#i-close"/></svg></button>
+              </div>
+            </div>
+            <div id="terminal-vistas"></div>
+          </section>
         </main>
       </div>
-      <section id="panel-terminal" hidden>
-        <div id="terminal-cabecera">
-          <span class="terminal-etiqueta"><svg class="icono"><use href="#i-terminal"/></svg><span id="terminal-titulo">Terminal</span></span>
-          <div class="terminal-acciones">
-            <button id="btn-term-reiniciar" class="boton-icono" title="Reiniciar terminal" aria-label="Reiniciar terminal"><svg class="icono"><use href="#i-refresh"/></svg></button>
-            <button id="btn-term-limpiar" class="boton-icono" title="Limpiar terminal" aria-label="Limpiar terminal"><svg class="icono"><use href="#i-clear"/></svg></button>
-            <span class="acciones-separador"></span>
-            <button id="btn-term-ocultar" class="boton-icono" title="Ocultar terminal" aria-label="Ocultar terminal"><svg class="icono"><use href="#i-close"/></svg></button>
-          </div>
-        </div>
-        <div id="terminal"></div>
-      </section>
       <footer id="barra-estado">
         <span class="estado-grupo"><span class="estado-punto"></span><span id="estado" role="status">Listo</span></span>
-        <span class="estado-grupo estado-derecha"><span id="lenguaje">texto plano</span><span class="estado-divisor"></span><span>UTF-8</span></span>
+        <span class="estado-grupo estado-derecha"><button id="btn-terminal-barra" class="terminal-boton-barra" aria-pressed="false" title="Mostrar u ocultar terminal"><svg class="icono" aria-hidden="true"><use href="#i-terminal"/></svg><span>terminal</span></button><span class="estado-divisor"></span><span id="lenguaje">texto plano</span><span class="estado-divisor"></span><span>UTF-8</span></span>
       </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

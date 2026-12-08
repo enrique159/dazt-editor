@@ -32,7 +32,15 @@ import { crearGestorLsp } from "./lsp";
 import { abrirExtensiones } from "./extensiones";
 import { dibujarPestanas } from "./pestanas";
 import { estadoInicial, nuevoId, tabActual, tituloTab, type Estado, type Tab } from "./estado";
-import { crearTerminal, limpiarTerminal, reiniciarTerminal } from "./terminal";
+import {
+  cerrarPestanaTerminal,
+  configurarTerminal,
+  enfocarTerminal,
+  iniciarPestanaTerminal,
+  limpiarTerminal,
+  redimensionarTerminal,
+  reiniciarTerminal,
+} from "./terminal";
 import { iniciarTemas } from "./temas";
 import { leerSesion, type Sesion } from "./sesion";
 import { crearRespaldo } from "./respaldo";
@@ -282,14 +290,261 @@ function refrescarExplorador(): void {
   dibujarArbol(arbol, estado.carpeta, expandidos, (ruta) => void abrirRuta(ruta), refrescarExplorador);
 }
 
-async function alternarTerminal(): Promise<void> {
-  terminalAbierta = !terminalAbierta;
-  $("panel-terminal").hidden = !terminalAbierta;
-  if (terminalAbierta) {
-    await crearTerminal($("terminal"), estado.carpeta, (t) => {
-      $("terminal-titulo").textContent = t ? `Terminal · ${t}` : "Terminal";
-    }, ponerEstado);
+const terminales = new Map<number, { vista: HTMLElement; boton: HTMLButtonElement }>();
+let terminalActiva: number | null = null;
+let secuenciaTerminal = 0;
+
+function refrescarBotonBarra(): void {
+  ($("btn-terminal-barra") as HTMLButtonElement).setAttribute(
+    "aria-pressed",
+    String(terminalAbierta),
+  );
+}
+
+function activarTerminal(id: number): void {
+  if (!terminales.has(id)) return;
+  terminalActiva = id;
+  for (const [otro, { vista, boton }] of terminales) {
+    const activa = otro === id;
+    vista.hidden = !activa;
+    boton.classList.toggle("activa", activa);
+    boton.setAttribute("aria-selected", String(activa));
   }
+  if (terminalAbierta) enfocarTerminal(id);
+}
+
+function dibujarPestanaTerminal(id: number, nombre: string): HTMLButtonElement {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "terminal-pestana";
+  boton.setAttribute("role", "tab");
+  boton.title = nombre;
+  boton.innerHTML =
+    `<svg class="icono" aria-hidden="true"><use href="#i-terminal"/></svg>` +
+    `<span class="nombre"></span>` +
+    `<span class="cerrar" title="Cerrar terminal" aria-label="Cerrar ${nombre}">` +
+    `<svg class="icono" aria-hidden="true"><use href="#i-close"/></svg></span>`;
+  boton.querySelector(".nombre")!.textContent = nombre;
+  boton.addEventListener("click", (evento) => {
+    if ((evento.target as HTMLElement).closest(".cerrar")) return;
+    activarTerminal(id);
+    if (terminalAbierta) enfocarTerminal(id);
+  });
+  boton.querySelector(".cerrar")!.addEventListener("click", (evento) => {
+    evento.stopPropagation();
+    void cerrarTerminal(id);
+  });
+  $("terminal-pestanas").appendChild(boton);
+  return boton;
+}
+
+async function crearNuevaPestanaTerminal(): Promise<void> {
+  secuenciaTerminal += 1;
+  const nombre = `terminal ${secuenciaTerminal}`;
+  const vista = document.createElement("div");
+  vista.className = "term-vista";
+  vista.hidden = terminalActiva !== null;
+  $("terminal-vistas").appendChild(vista);
+  try {
+    // Cada pestaña abre su shell en la carpeta del explorador, si hay una.
+    const id = await iniciarPestanaTerminal(vista, estado.carpeta);
+    const boton = dibujarPestanaTerminal(id, nombre);
+    terminales.set(id, { vista, boton });
+    activarTerminal(id);
+    ponerEstado(`${nombre}: ${estado.carpeta ?? "sin carpeta"}`);
+  } catch (error) {
+    vista.remove();
+    ponerEstado(`error de terminal: ${error}`);
+  }
+}
+
+async function cerrarTerminal(id: number): Promise<void> {
+  const entrada = terminales.get(id);
+  if (!entrada) return;
+  terminales.delete(id);
+  entrada.boton.remove();
+  entrada.vista.remove();
+  await cerrarPestanaTerminal(id);
+  if (terminalActiva === id) {
+    const siguiente = [...terminales.keys()].pop() ?? null;
+    terminalActiva = null;
+    if (siguiente !== null) activarTerminal(siguiente);
+  }
+  if (!terminales.size) {
+    secuenciaTerminal = 0;
+    await alternarTerminal(false);
+  }
+  ponerEstado("terminal cerrada");
+}
+
+async function alternarTerminal(mostrar?: boolean): Promise<void> {
+  terminalAbierta = mostrar ?? !terminalAbierta;
+  $("panel-terminal").hidden = !terminalAbierta;
+  refrescarBotonBarra();
+  if (terminalAbierta) {
+    if (!terminales.size) {
+      await crearNuevaPestanaTerminal();
+    } else if (terminalActiva !== null) {
+      // Al reabrir, la vista recupera su tamaño y el PTY se reajusta.
+      requestAnimationFrame(() => {
+        redimensionarTerminal(terminalActiva!);
+        enfocarTerminal(terminalActiva!);
+      });
+    }
+  }
+}
+
+function iniciarResizeTerminal(): void {
+  const agarre = $("terminal-redimensionador");
+  const panel = $("panel-terminal");
+  const iniciar = (evento: MouseEvent): void => {
+    evento.preventDefault();
+    const altoInicial = panel.getBoundingClientRect().height;
+    const yInicial = evento.clientY;
+    const mover = (desplazar: MouseEvent): void => {
+      const area = $("area-editor").getBoundingClientRect().height;
+      const alto = Math.min(
+        Math.max(100, altoInicial + (yInicial - desplazar.clientY)),
+        Math.max(120, area * 0.7),
+      );
+      panel.style.height = `${alto}px`;
+      if (terminalActiva !== null) redimensionarTerminal(terminalActiva);
+    };
+    const soltar = (): void => {
+      window.removeEventListener("mousemove", mover);
+      window.removeEventListener("mouseup", soltar);
+    };
+    window.addEventListener("mousemove", mover);
+    window.addEventListener("mouseup", soltar);
+  };
+  agarre.addEventListener("mousedown", iniciar);
+}
+
+function iniciarResizeLateral(): void {
+  const agarre = $("redimensionador-lateral");
+  const lateral = $("explorador");
+  const defecto = 236;
+  const iniciar = (evento: MouseEvent): void => {
+    evento.preventDefault();
+    const anchoInicial = lateral.getBoundingClientRect().width;
+    const xInicial = evento.clientX;
+    const mover = (desplazar: MouseEvent): void => {
+      const medio = $("medio").getBoundingClientRect().width;
+      const ancho = Math.min(
+        Math.max(145, anchoInicial + (desplazar.clientX - xInicial)),
+        Math.max(200, medio * 0.5),
+      );
+      lateral.style.width = `${ancho}px`;
+      lateral.style.flexBasis = `${ancho}px`;
+    };
+    const soltar = (): void => {
+      window.removeEventListener("mousemove", mover);
+      window.removeEventListener("mouseup", soltar);
+    };
+    window.addEventListener("mousemove", mover);
+    window.addEventListener("mouseup", soltar);
+  };
+  agarre.addEventListener("mousedown", iniciar);
+  agarre.addEventListener("dblclick", () => {
+    lateral.style.width = `${defecto}px`;
+    lateral.style.flexBasis = `${defecto}px`;
+  });
+}
+
+const ANCHO_MAS = 32;
+
+/** Cierra el menú de herramientas desbordadas. */
+function cerrarMenuHerramientas(): void {
+  ($("menu-herramientas") as HTMLElement).hidden = true;
+  ($("panel-mas") as HTMLButtonElement).setAttribute("aria-expanded", "false");
+}
+
+/**
+ * Reparte las herramientas del panel lateral: ancho fijo a la izquierda y
+ * las que no quepan van al botón "más" de la derecha con su menú.
+ * Para añadir una herramienta basta un `button[data-herramienta]` en el nav.
+ */
+function ajustarNavegacion(): void {
+  const nav = $("panel-navegacion");
+  const mas = $("panel-mas") as HTMLButtonElement;
+  const menu = $("menu-herramientas");
+  const herramientas = [...nav.querySelectorAll<HTMLButtonElement>("button[data-herramienta]")];
+  cerrarMenuHerramientas();
+  herramientas.forEach((boton) => { boton.hidden = false; });
+  mas.hidden = true;
+  const estilo = getComputedStyle(nav);
+  const gap = Number.parseFloat(estilo.columnGap || "4") || 4;
+  const disponible = nav.clientWidth
+    - (Number.parseFloat(estilo.paddingLeft || "0") || 0)
+    - (Number.parseFloat(estilo.paddingRight || "0") || 0);
+  const anchos = herramientas.map((boton) => boton.offsetWidth);
+  const sinMas = anchos.reduce((total, ancho) => total + ancho, 0)
+    + gap * Math.max(0, herramientas.length - 1);
+  let visibles = herramientas.length;
+  if (sinMas > disponible) {
+    visibles = 0;
+    for (let contar = herramientas.length - 1; contar >= 1; contar -= 1) {
+      const ancho = anchos.slice(0, contar).reduce((total, actual) => total + actual, 0)
+        + gap * (contar - 1) + gap + ANCHO_MAS;
+      if (ancho <= disponible) {
+        visibles = contar;
+        break;
+      }
+    }
+    if (visibles < 1) visibles = 1;
+  }
+  const ocultas = herramientas.slice(visibles);
+  herramientas.forEach((boton, indice) => { boton.hidden = indice >= visibles; });
+  if (!ocultas.length) return;
+  mas.hidden = false;
+  menu.innerHTML = "";
+  for (const boton of ocultas) {
+    const opcion = document.createElement("button");
+    opcion.type = "button";
+    opcion.className = `menu-opcion${boton.classList.contains("activo") ? " activa" : ""}`;
+    opcion.setAttribute("role", "menuitem");
+    const icono = boton.querySelector("svg")?.cloneNode(true) as SVGSVGElement | null;
+    if (icono) {
+      icono.setAttribute("aria-hidden", "true");
+      opcion.appendChild(icono);
+    }
+    const texto = document.createElement("span");
+    texto.textContent = boton.title || boton.getAttribute("aria-label") || "";
+    opcion.appendChild(texto);
+    opcion.onclick = (evento) => {
+      evento.stopPropagation();
+      cerrarMenuHerramientas();
+      boton.click();
+    };
+    menu.appendChild(opcion);
+  }
+}
+
+/** Cablea el botón "más" y observa el ancho para repartir las herramientas. */
+function iniciarDesbordeNavegacion(): void {
+  const nav = $("panel-navegacion");
+  const mas = $("panel-mas") as HTMLButtonElement;
+  const menu = $("menu-herramientas");
+  mas.onclick = (evento) => {
+    evento.stopPropagation();
+    if (menu.hidden) {
+      menu.hidden = false;
+      mas.setAttribute("aria-expanded", "true");
+      // Si el menú es más ancho que el panel, alinearlo a la izquierda
+      // para que crezca sobre el editor en vez de cortarse en el borde.
+      menu.classList.toggle("alinear-izquierda", menu.offsetWidth > nav.clientWidth - 8);
+    } else cerrarMenuHerramientas();
+  };
+  document.addEventListener("click", (evento) => {
+    if (!menu.hidden && !nav.contains(evento.target as Node)) cerrarMenuHerramientas();
+  });
+  document.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Escape" || menu.hidden) return;
+    cerrarMenuHerramientas();
+    mas.focus();
+  });
+  new ResizeObserver(() => ajustarNavegacion()).observe(nav);
+  ajustarNavegacion();
 }
 
 const vigilancia = crearVigilancia(estado, ponerEstado, refrescarPestanas, () => cerrando);
@@ -404,6 +659,7 @@ function arrancar(): void {
   $("panel-git").onclick = () => mostrarPanel("git");
   $("panel-archivos").onclick = () => mostrarPanel("archivos");
   $("panel-busqueda").onclick = () => mostrarPanel("busqueda");
+  iniciarDesbordeNavegacion();
   $("btn-cerrar-carpeta").onclick = () => {
     void lsp.detenerTodo().catch((error: unknown) => ponerEstado(`error de lenguaje: ${error}`));
     estado.carpeta = null;
@@ -423,9 +679,19 @@ function arrancar(): void {
     ejecutar(cerrarAplicacion);
   }).catch((error: unknown) => ponerEstado(`error al proteger el cierre: ${error}`));
   vigilancia.iniciar();
-  $("btn-term-ocultar").onclick = () => ejecutar(alternarTerminal);
-  $("btn-term-reiniciar").onclick = () => ejecutar(() => reiniciarTerminal(estado.carpeta));
-  $("btn-term-limpiar").onclick = () => limpiarTerminal();
+  configurarTerminal(ponerEstado, (id) => ponerEstado(`terminal ${id} terminada: pulsa reiniciar`));
+  iniciarResizeTerminal();
+  iniciarResizeLateral();
+  refrescarBotonBarra();
+  $("btn-terminal-barra").onclick = () => ejecutar(() => alternarTerminal());
+  $("btn-term-nueva").onclick = () => ejecutar(crearNuevaPestanaTerminal);
+  $("btn-term-ocultar").onclick = () => ejecutar(() => alternarTerminal(false));
+  $("btn-term-reiniciar").onclick = () => ejecutar(async () => {
+    if (terminalActiva !== null) await reiniciarTerminal(terminalActiva, estado.carpeta);
+  });
+  $("btn-term-limpiar").onclick = () => {
+    if (terminalActiva !== null) limpiarTerminal(terminalActiva);
+  };
   const manejarAccion = (payload: string): void => {
     if (payload.startsWith("tema-")) {
       const tema = payload.slice(5);
@@ -464,13 +730,14 @@ function arrancar(): void {
         respaldo.programar();
         break;
       case "aplicacion-salir": ejecutar(cerrarAplicacion); break;
-      case "terminal-alternar": ejecutar(alternarTerminal); break;
+      case "terminal-alternar": ejecutar(() => alternarTerminal()); break;
       case "terminal-limpiar":
       case "terminal-reiniciar":
         ejecutar(async () => {
-          if (!terminalAbierta) await alternarTerminal();
-          if (payload === "terminal-limpiar") limpiarTerminal();
-          else await reiniciarTerminal(estado.carpeta);
+          if (!terminalAbierta) await alternarTerminal(true);
+          if (terminalActiva === null) return;
+          if (payload === "terminal-limpiar") limpiarTerminal(terminalActiva);
+          else await reiniciarTerminal(terminalActiva, estado.carpeta);
         });
         break;
     }

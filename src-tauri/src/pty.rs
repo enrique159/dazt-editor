@@ -1,17 +1,32 @@
-//! Sesión PTY única para el panel inferior, reescrita desde cero.
+//! Sesiones PTY múltiples para el panel inferior con pestañas.
 //!
 //! `Sesion::abrir` es pura y testeable (comunica por canal); `Estado`
-//! la envuelve y reenvía la salida al frontend como eventos Tauri.
+//! guarda una sesión por pestaña y reenvía la salida al frontend
+//! como eventos Tauri con el identificador de la pestaña.
 
 use portable_pty::{native_pty_system, CommandBuilder, MasterPty, PtySize};
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::{mpsc, Mutex};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 
 /// Eventos del lector hacia el dueño de la sesión.
 pub enum Evento {
     Salida(Vec<u8>),
     Fin,
+}
+
+/// Carga del evento `pty-salida`: a qué pestaña pertenece y su texto.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct SalidaPty {
+    pub id: u32,
+    pub texto: String,
+}
+
+/// Carga del evento `pty-fin`: qué pestaña terminó.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct FinPty {
+    pub id: u32,
 }
 
 /// Sesión con el maestro PTY y su escritor.
@@ -117,31 +132,94 @@ fn bombear_lector(mut lector: Box<dyn Read + Send>, salida: mpsc::Sender<Evento>
     let _ = salida.send(Evento::Fin);
 }
 
-/// Estado compartido de Tauri: como mucho una sesión viva.
+/// Estado compartido de Tauri: una sesión viva por pestaña.
 pub struct Estado {
-    sesion: Mutex<Option<Sesion>>,
+    sesiones: Mutex<HashMap<u32, Sesion>>,
+    siguiente: Mutex<u32>,
 }
 
 impl Estado {
     pub fn nuevo() -> Self {
         Self {
-            sesion: Mutex::new(None),
+            sesiones: Mutex::new(HashMap::new()),
+            siguiente: Mutex::new(1),
         }
     }
 
-    pub fn iniciar(&self, app: AppHandle, cwd: Option<String>) -> Result<(), String> {
+    fn reservar_id(&self) -> Result<u32, String> {
+        let mut guardia = self.siguiente.lock().map_err(|e| e.to_string())?;
+        let id = *guardia;
+        *guardia = guardia.checked_add(1).unwrap_or(1);
+        Ok(id)
+    }
+
+    /// Arranca un shell en `cwd` y devuelve su identificador de pestaña.
+    pub fn iniciar(&self, app: tauri::AppHandle, cwd: Option<String>) -> Result<u32, String> {
+        let id = self.reservar_id()?;
         let (tx, rx) = mpsc::channel();
         let sesion = Sesion::abrir(cwd.as_deref(), 80, 24, tx)?;
-        *self.sesion.lock().map_err(|e| e.to_string())? = Some(sesion);
+        self.sesiones
+            .lock()
+            .map_err(|e| e.to_string())?
+            .insert(id, sesion);
         std::thread::spawn(move || {
             for evento in rx {
                 match evento {
                     Evento::Salida(bytes) => {
                         let texto = String::from_utf8_lossy(&bytes).into_owned();
-                        let _ = app.emit("pty-salida", texto);
+                        let _ = app.emit("pty-salida", SalidaPty { id, texto });
                     }
                     Evento::Fin => {
-                        let _ = app.emit("pty-fin", ());
+                        let _ = app.emit("pty-fin", FinPty { id });
+                        break;
+                    }
+                }
+            }
+        });
+        Ok(id)
+    }
+
+    pub fn escribir(&self, id: u32, datos: &[u8]) -> Result<(), String> {
+        match self
+            .sesiones
+            .lock()
+            .map_err(|e| e.to_string())?
+            .get_mut(&id)
+        {
+            Some(s) => s.escribir(datos),
+            None => Err("shell no disponible: pulsa reiniciar".to_string()),
+        }
+    }
+
+    pub fn redimensionar(&self, id: u32, columnas: u16, filas: u16) -> Result<(), String> {
+        match self.sesiones.lock().map_err(|e| e.to_string())?.get(&id) {
+            Some(s) => s.redimensionar(columnas, filas),
+            None => Err("shell no disponible: pulsa reiniciar".to_string()),
+        }
+    }
+
+    /// Reinicia la pestaña `id` con un shell nuevo en `cwd`.
+    pub fn reiniciar(
+        &self,
+        app: tauri::AppHandle,
+        id: u32,
+        cwd: Option<String>,
+    ) -> Result<(), String> {
+        let (tx, rx) = mpsc::channel();
+        let sesion = Sesion::abrir(cwd.as_deref(), 80, 24, tx)?;
+        self.sesiones
+            .lock()
+            .map_err(|e| e.to_string())?
+            .insert(id, sesion);
+        std::thread::spawn(move || {
+            for evento in rx {
+                match evento {
+                    Evento::Salida(bytes) => {
+                        let texto = String::from_utf8_lossy(&bytes).into_owned();
+                        let _ = app.emit("pty-salida", SalidaPty { id, texto });
+                    }
+                    Evento::Fin => {
+                        let _ = app.emit("pty-fin", FinPty { id });
                         break;
                     }
                 }
@@ -150,18 +228,10 @@ impl Estado {
         Ok(())
     }
 
-    pub fn escribir(&self, datos: &[u8]) -> Result<(), String> {
-        match self.sesion.lock().map_err(|e| e.to_string())?.as_mut() {
-            Some(s) => s.escribir(datos),
-            None => Err("shell no disponible: pulsa reiniciar".to_string()),
-        }
-    }
-
-    pub fn redimensionar(&self, columnas: u16, filas: u16) -> Result<(), String> {
-        match self.sesion.lock().map_err(|e| e.to_string())?.as_ref() {
-            Some(s) => s.redimensionar(columnas, filas),
-            None => Err("shell no disponible: pulsa reiniciar".to_string()),
-        }
+    /// Cierra la pestaña `id`; soltar la sesión mata al shell hijo.
+    pub fn cerrar(&self, id: u32) -> Result<(), String> {
+        self.sesiones.lock().map_err(|e| e.to_string())?.remove(&id);
+        Ok(())
     }
 }
 
@@ -202,5 +272,30 @@ mod tests {
         let (tx, _rx) = mpsc::channel();
         let sesion = Sesion::abrir(None, 80, 24, tx).unwrap();
         sesion.redimensionar(100, 30).unwrap();
+    }
+
+    #[test]
+    fn dos_sesiones_son_independientes() {
+        let (tx1, rx1) = mpsc::channel();
+        let (tx2, rx2) = mpsc::channel();
+        let mut una = Sesion::abrir(None, 80, 24, tx1).unwrap();
+        let mut otra = Sesion::abrir(None, 80, 24, tx2).unwrap();
+        una.escribir(b"echo sesion-uno\r").unwrap();
+        otra.escribir(b"echo sesion-dos\r").unwrap();
+        let todo1 = esperar_marcador(&rx1, "sesion-uno");
+        let todo2 = esperar_marcador(&rx2, "sesion-dos");
+        assert!(String::from_utf8_lossy(&todo1).contains("sesion-uno"));
+        assert!(String::from_utf8_lossy(&todo2).contains("sesion-dos"));
+    }
+
+    #[test]
+    fn carga_de_salida_lleva_id() {
+        let carga = SalidaPty {
+            id: 3,
+            texto: "hola".to_string(),
+        };
+        let json = serde_json::to_value(&carga).unwrap();
+        assert_eq!(json["id"], 3);
+        assert_eq!(json["texto"], "hola");
     }
 }

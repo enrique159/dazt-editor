@@ -21,7 +21,7 @@ dazt-editor/
 │   ├── explorador.ts        Árbol perezoso (comando listar_dir)
 │   ├── ajustes.ts           Menú de ajustes de la barra de título
 │   ├── iconos.ts            Temas de iconos: Material, VS Code, Dazt
-│   ├── terminal.ts          xterm.js + eventos del PTY
+│   ├── terminal.ts          xterm.js con pestañas + eventos del PTY
 │   ├── temas.ts             Preferencia de tema y sincronización visual
 │   ├── sesion.ts            Formato y validación de sesión
 │   ├── respaldo.ts          Respaldo local de documentos y disposición
@@ -42,7 +42,7 @@ dazt-editor/
 │       ├── extensiones.rs    Instalación local y permisos
 │       ├── ext_runtime.rs   Runtime WebAssembly aislado
 │       ├── archivos.rs      listar/leer/escribir + tests
-│       └── pty.rs           Sesión PTY + eventos + tests
+│       └── pty.rs           Sesiones PTY por pestaña + eventos + tests
 ├── scripts/
 │   └── copiar-iconos.mjs    Copia SVG + WASM a public/iconos (predev/prebuild)
 ├── public/

@@ -172,27 +172,33 @@ async fn extensiones_accion(
 // --- PTY ---
 
 #[tauri::command]
-fn pty_iniciar(app: tauri::AppHandle, cwd: Option<String>) -> Result<(), String> {
+fn pty_iniciar(app: tauri::AppHandle, cwd: Option<String>) -> Result<u32, String> {
     app.state::<pty::Estado>().iniciar(app.clone(), cwd)
 }
 
 #[tauri::command]
-fn pty_escribir(datos: Vec<u8>, estado: tauri::State<pty::Estado>) -> Result<(), String> {
-    estado.escribir(&datos)
+fn pty_escribir(id: u32, datos: Vec<u8>, estado: tauri::State<pty::Estado>) -> Result<(), String> {
+    estado.escribir(id, &datos)
 }
 
 #[tauri::command]
 fn pty_redimensionar(
+    id: u32,
     columnas: u16,
     filas: u16,
     estado: tauri::State<pty::Estado>,
 ) -> Result<(), String> {
-    estado.redimensionar(columnas, filas)
+    estado.redimensionar(id, columnas, filas)
 }
 
 #[tauri::command]
-fn pty_reiniciar(app: tauri::AppHandle, cwd: Option<String>) -> Result<(), String> {
-    app.state::<pty::Estado>().iniciar(app.clone(), cwd)
+fn pty_reiniciar(app: tauri::AppHandle, id: u32, cwd: Option<String>) -> Result<(), String> {
+    app.state::<pty::Estado>().reiniciar(app.clone(), id, cwd)
+}
+
+#[tauri::command]
+fn pty_cerrar(id: u32, estado: tauri::State<pty::Estado>) -> Result<(), String> {
+    estado.cerrar(id)
 }
 
 #[tauri::command]
@@ -274,6 +280,7 @@ fn main() {
             pty_escribir,
             pty_redimensionar,
             pty_reiniciar,
+            pty_cerrar,
             git_estado,
             git_accion,
             menu::actualizar_tema_menu

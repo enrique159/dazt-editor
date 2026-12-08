@@ -1,4 +1,4 @@
-/** Terminal xterm.js conectada al PTY del backend por eventos. */
+/** Terminales xterm.js con pestañas, cada una atada a un PTY del backend por id. */
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -6,12 +6,29 @@ import { Terminal, type ITheme } from "xterm";
 import { FitAddon } from "xterm-addon-fit";
 import "xterm/css/xterm.css";
 
-let term: Terminal | null = null;
-let fit: FitAddon | null = null;
-let arrancada = false;
+interface SalidaPty {
+  id: number;
+  texto: string;
+}
+
+interface FinPty {
+  id: number;
+}
+
+interface VistaTerminal {
+  term: Terminal;
+  fit: FitAddon;
+  vista: HTMLElement;
+  observador: ResizeObserver;
+}
+
+const FUENTE_TERMINAL =
+  '"HackNerdMono", "Hack Nerd Font Mono", "Hack Nerd Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+const vistas = new Map<number, VistaTerminal>();
 let eventosRegistrados = false;
 let informarError: (mensaje: string) => void = () => {};
-let informarTitulo: (titulo: string) => void = () => {};
+let informarFin: (id: number) => void = () => {};
 
 function coloresTerminal(): ITheme {
   const estilos = getComputedStyle(document.documentElement);
@@ -30,77 +47,132 @@ function coloresTerminal(): ITheme {
 }
 
 export function aplicarTemaTerminal(): void {
-  if (term) term.options.theme = coloresTerminal();
+  for (const vista of vistas.values()) vista.term.options.theme = coloresTerminal();
 }
 
-export function terminalVisible(): boolean {
-  return term !== null;
-}
-
-async function asegurarArranque(cwd: string | null): Promise<void> {
-  if (!eventosRegistrados) {
-    const cancelar: Array<() => void> = [];
-    try {
-      cancelar.push(await listen<string>("pty-salida", (e) => term?.write(e.payload)));
-      cancelar.push(await listen("pty-fin", () => term?.writeln("\r\n[el shell terminó: pulsa reiniciar]")));
-      cancelar.push(await listen<string>("pty-titulo", (e) => informarTitulo(e.payload)));
-      eventosRegistrados = true;
-    } catch (error) {
-      cancelar.forEach((desconectar) => desconectar());
-      throw error;
-    }
+function normalizarSalida(payload: unknown): SalidaPty | null {
+  if (typeof payload === "string") return null;
+  const carga = payload as Partial<SalidaPty>;
+  if (typeof carga.id === "number" && typeof carga.texto === "string") {
+    return { id: carga.id, texto: carga.texto };
   }
-  if (arrancada) return;
-  await invoke("pty_iniciar", { cwd });
-  arrancada = true;
+  return null;
 }
 
-/** Crea la terminal dentro de `contenedor`. Llamar al mostrar el panel. */
-export async function crearTerminal(
-  contenedor: HTMLElement,
-  cwd: string | null,
-  alTitulo: (titulo: string) => void,
+function normalizarFin(payload: unknown): number | null {
+  if (typeof payload === "number") return payload;
+  const carga = payload as Partial<FinPty>;
+  return typeof carga.id === "number" ? carga.id : null;
+}
+
+async function asegurarEventos(): Promise<void> {
+  if (eventosRegistrados) return;
+  const cancelar: Array<() => void> = [];
+  try {
+    cancelar.push(await listen<SalidaPty | string>("pty-salida", (e) => {
+      const salida = normalizarSalida(e.payload);
+      if (!salida) return;
+      vistas.get(salida.id)?.term.write(salida.texto);
+    }));
+    cancelar.push(await listen<FinPty | number>("pty-fin", (e) => {
+      const id = normalizarFin(e.payload);
+      if (id === null) return;
+      vistas.get(id)?.term.writeln("\r\n[el shell terminó: pulsa reiniciar]");
+      informarFin(id);
+    }));
+    eventosRegistrados = true;
+  } catch (error) {
+    cancelar.forEach((desconectar) => desconectar());
+    throw error;
+  }
+}
+
+/** Registra los avisos globales del gestor (llamar una vez al arrancar). */
+export function configurarTerminal(
   alEstado: (mensaje: string) => void,
-): Promise<void> {
+  alFin: (id: number) => void,
+): void {
   informarError = alEstado;
-  informarTitulo = alTitulo;
-  if (term) {
-    await asegurarArranque(cwd);
-    fit?.fit();
-    await invoke("pty_redimensionar", { columnas: term.cols, filas: term.rows });
-    return;
-  }
-  term = new Terminal({
-    fontFamily: '"Hack Nerd Font Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  informarFin = alFin;
+}
+
+function ajustar(id: number): void {
+  const vista = vistas.get(id);
+  if (!vista || !vista.vista.clientWidth || !vista.vista.clientHeight) return;
+  vista.fit.fit();
+  void invoke("pty_redimensionar", { id, columnas: vista.term.cols, filas: vista.term.rows })
+    .catch((error: unknown) => informarError(`error de terminal: ${error}`));
+}
+
+/**
+ * Arranca un PTY en `cwd` (la carpeta abierta del explorador, si la hay)
+ * y monta su xterm dentro de `vista`. Devuelve el id de la pestaña.
+ */
+export async function iniciarPestanaTerminal(
+  vista: HTMLElement,
+  cwd: string | null,
+): Promise<number> {
+  await asegurarEventos();
+  const id = await invoke<number>("pty_iniciar", { cwd });
+  const term = new Terminal({
+    fontFamily: FUENTE_TERMINAL,
     fontSize: 13,
     theme: coloresTerminal(),
   });
-  fit = new FitAddon();
+  const fit = new FitAddon();
   term.loadAddon(fit);
-  term.open(contenedor);
+  term.open(vista);
   term.onData((datos) => {
     // El PTY espera bytes UTF-8, no puntos de código.
     const bytes = new TextEncoder().encode(datos);
-    void invoke("pty_escribir", { datos: Array.from(bytes) }).catch((error: unknown) => informarError(`error de terminal: ${error}`));
-  });
-  new ResizeObserver(() => {
-    if (!arrancada || !term || !contenedor.clientWidth || !contenedor.clientHeight) return;
-    fit?.fit();
-    void invoke("pty_redimensionar", { columnas: term.cols, filas: term.rows })
+    void invoke("pty_escribir", { id, datos: Array.from(bytes) })
       .catch((error: unknown) => informarError(`error de terminal: ${error}`));
-  }).observe(contenedor);
-  await asegurarArranque(cwd);
+  });
+  const observador = new ResizeObserver(() => ajustar(id));
+  observador.observe(vista);
+  vistas.set(id, { term, fit, vista, observador });
   fit.fit();
-  await invoke("pty_redimensionar", { columnas: term.cols, filas: term.rows });
+  await invoke("pty_redimensionar", { id, columnas: term.cols, filas: term.rows });
+  return id;
 }
 
-export async function reiniciarTerminal(cwd: string | null): Promise<void> {
-  term?.clear();
-  if (!arrancada) await asegurarArranque(cwd);
-  else await invoke("pty_reiniciar", { cwd });
+export async function reiniciarTerminal(id: number, cwd: string | null): Promise<void> {
+  const vista = vistas.get(id);
+  vista?.term.clear();
+  await invoke("pty_reiniciar", { id, cwd });
+  if (vista) ajustar(id);
 }
 
-export function limpiarTerminal(): void {
-  term?.clear();
-  term?.focus();
+export function limpiarTerminal(id: number): void {
+  const vista = vistas.get(id);
+  vista?.term.clear();
+  vista?.term.focus();
+}
+
+export function enfocarTerminal(id: number): void {
+  const vista = vistas.get(id);
+  if (!vista) return;
+  vista.term.focus();
+  ajustar(id);
+}
+
+export function redimensionarTerminal(id: number): void {
+  ajustar(id);
+}
+
+/** Desmonta la vista y cierra su PTY en el backend. */
+export async function cerrarPestanaTerminal(id: number): Promise<void> {
+  const vista = vistas.get(id);
+  vistas.delete(id);
+  vista?.observador.disconnect();
+  vista?.term.dispose();
+  try {
+    await invoke("pty_cerrar", { id });
+  } catch (error) {
+    informarError(`error al cerrar la terminal: ${error}`);
+  }
+}
+
+export function terminalVisible(): boolean {
+  return vistas.size > 0;
 }

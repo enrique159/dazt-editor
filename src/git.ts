@@ -23,10 +23,26 @@ export function crearPanelGit(
     nodo.textContent = texto;
     return nodo;
   };
-  const boton = (texto: string, titulo: string, alPulsar: () => void) => {
-    const nodo = elemento("button", "git-boton", texto);
+  const icono = (href: string): SVGSVGElement => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icono");
+    svg.setAttribute("aria-hidden", "true");
+    const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    uso.setAttribute("href", href);
+    svg.append(uso);
+    return svg;
+  };
+  const boton = (texto: string, titulo: string, alPulsar: () => void, href?: string) => {
+    const nodo = elemento("button", "git-boton", "");
     nodo.type = "button";
     nodo.title = titulo;
+    nodo.setAttribute("aria-label", titulo);
+    if (href) nodo.append(icono(href));
+    if (texto) {
+      const etiqueta = document.createElement("span");
+      etiqueta.textContent = texto;
+      nodo.append(etiqueta);
+    }
     nodo.disabled = ocupado;
     nodo.onclick = alPulsar;
     return nodo;
@@ -125,20 +141,20 @@ export function crearPanelGit(
     }
     const resumen = elemento("div", "git-resumen");
     resumen.append(elemento("strong", "git-rama", `⑂ ${estado.rama}`));
-    resumen.append(boton("↻", "Actualizar estado", () => void refrescar()));
+    resumen.append(boton("", "Actualizar estado", () => void refrescar(), "#i-refresh"));
     contenedor.append(resumen);
 
     const controles = elemento("div", "git-controles");
     controles.append(
-      boton("Ramas", "Cambiar o crear una rama", () => void abrirRamas()),
+      boton("Ramas", "Cambiar o crear una rama", () => void abrirRamas(), "#i-git"),
       boton("Historial", "Ver últimos commits", () => void (async () => {
         const salida = await ejecutar("historial");
         if (salida !== null) mostrarTexto("Historial", salida);
-      })()),
+      })(), "#i-historial"),
       boton("Pull", "Traer cambios sin crear merges automáticos", () => void (async () => {
         if (await confirmarArchivos(null)) await ejecutar("pull");
-      })()),
-      boton("Push", "Enviar commits al remoto configurado", () => void ejecutar("push")),
+      })(), "#i-descargar"),
+      boton("Push", "Enviar commits al remoto configurado", () => void ejecutar("push"), "#i-subir"),
     );
     contenedor.append(controles);
     const mensaje = elemento("textarea", "git-mensaje");

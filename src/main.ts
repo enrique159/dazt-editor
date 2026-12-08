@@ -277,7 +277,6 @@ async function abrirCarpeta(): Promise<void> {
   estado.carpeta = ruta;
   expandidos.clear();
   expandidos.add(ruta);
-  ($("btn-cerrar-carpeta") as HTMLButtonElement).hidden = false;
   ponerEstado(`carpeta: ${ruta}`);
   refrescarExplorador();
   actualizarBusqueda();
@@ -617,7 +616,6 @@ function arrancar(): void {
       estado.actual = sesion.actual;
       estado.carpeta = sesion.carpeta;
       divisionRecuperada = sesion.division;
-      ($("btn-cerrar-carpeta") as HTMLButtonElement).hidden = !estado.carpeta;
       ponerEstado("sesión recuperada");
     }
   } catch (error) {
@@ -677,17 +675,46 @@ function arrancar(): void {
   $("panel-archivos").onclick = () => mostrarPanel("archivos");
   $("panel-busqueda").onclick = () => mostrarPanel("busqueda");
   iniciarDesbordeNavegacion();
-  $("btn-cerrar-carpeta").onclick = () => {
+  const cerrarCarpeta = (): void => {
     void lsp.detenerTodo().catch((error: unknown) => ponerEstado(`error de lenguaje: ${error}`));
     estado.carpeta = null;
     expandidos.clear();
-    ($("btn-cerrar-carpeta") as HTMLButtonElement).hidden = true;
     refrescarExplorador();
     busqueda.actualizar();
     ponerEstado("carpeta cerrada");
     respaldo.programar();
     void refrescarGit();
   };
+  const menuCarpeta = $("menu-carpeta");
+  const botonCarpeta = $("proyecto-carpeta") as HTMLButtonElement;
+  const cerrarMenuCarpeta = (): void => {
+    menuCarpeta.hidden = true;
+    botonCarpeta.setAttribute("aria-expanded", "false");
+  };
+  botonCarpeta.onclick = (evento) => {
+    evento.stopPropagation();
+    ($("menu-cerrar-carpeta") as HTMLButtonElement).style.display = estado.carpeta ? "" : "none";
+    if (menuCarpeta.hidden) {
+      menuCarpeta.hidden = false;
+      botonCarpeta.setAttribute("aria-expanded", "true");
+    } else cerrarMenuCarpeta();
+  };
+  $("menu-abrir-carpeta").onclick = () => {
+    cerrarMenuCarpeta();
+    ejecutar(abrirCarpeta);
+  };
+  $("menu-cerrar-carpeta").onclick = () => {
+    cerrarMenuCarpeta();
+    cerrarCarpeta();
+  };
+  document.addEventListener("click", (evento) => {
+    if (!menuCarpeta.hidden && !menuCarpeta.contains(evento.target as Node) && !botonCarpeta.contains(evento.target as Node)) cerrarMenuCarpeta();
+  });
+  document.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Escape" || menuCarpeta.hidden) return;
+    cerrarMenuCarpeta();
+    botonCarpeta.focus();
+  });
   const ejecutar = (accion: () => Promise<void>) => {
     void accion().catch((error: unknown) => ponerEstado(`error: ${error}`));
   };

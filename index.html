@@ -24,6 +24,9 @@
       <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
       <symbol id="i-git" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
       <symbol id="i-puntos" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+      <symbol id="i-historial" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-descargar" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol>
+      <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 15V4M7 8l5-5 5 5M4 20h16"/></symbol>
       <symbol id="i-ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
     </svg>
     <div id="app">
@@ -34,7 +37,13 @@
           <button id="btn-maximizar" class="control-ventana" title="Maximizar" aria-label="Maximizar"><svg class="icono" aria-hidden="true"><use href="#i-max"/></svg></button>
         </div>
         <div class="titulo-proyecto">
-          <span id="proyecto-carpeta">Sin carpeta</span>
+          <span class="carpeta-actual">
+            <button id="proyecto-carpeta" aria-haspopup="menu" aria-expanded="false" title="Opciones de la carpeta">Sin carpeta</button>
+            <div id="menu-carpeta" class="menu-carpeta" role="menu" aria-label="Carpeta" hidden>
+              <button id="menu-abrir-carpeta" class="menu-opcion" type="button"><svg class="icono" aria-hidden="true"><use href="#i-folder"/></svg><span>Abrir carpeta…</span></button>
+              <button id="menu-cerrar-carpeta" class="menu-opcion" type="button"><svg class="icono" aria-hidden="true"><use href="#i-close"/></svg><span>Cerrar carpeta</span></button>
+            </div>
+          </span>
           <span class="rama-actual">
             <button id="proyecto-git" aria-haspopup="menu" aria-expanded="false" title="Ver y cambiar de rama" hidden></button>
             <div id="menu-ramas" class="menu-ramas" role="dialog" aria-label="Ramas" hidden>
@@ -77,10 +86,6 @@
       </header>
       <div id="medio">
         <aside id="explorador">
-          <div id="explorador-cabecera">
-            <span class="cabecera-etiqueta"><svg class="icono"><use href="#i-folder"/></svg> Explorador</span>
-            <button id="btn-cerrar-carpeta" class="boton-icono" title="Cerrar carpeta" aria-label="Cerrar carpeta" hidden><svg class="icono"><use href="#i-close"/></svg></button>
-          </div>
           <nav id="panel-navegacion" class="panel-navegacion" aria-label="Panel lateral">
             <button id="panel-archivos" data-herramienta class="activo" aria-pressed="true" title="Archivos" aria-label="Archivos"><svg class="icono" aria-hidden="true"><use href="#i-folder"/></svg></button>
             <button id="panel-busqueda" data-herramienta aria-pressed="false" title="Buscar" aria-label="Buscar"><svg class="icono" aria-hidden="true"><use href="#i-buscar"/></svg></button>

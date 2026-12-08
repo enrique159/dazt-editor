@@ -88,7 +88,10 @@ button[hidden], [hidden] { display: none !important; }
 .control-ventana .icono { width: 13px; height: 13px; }
 .control-ventana.cerrar:hover { color: var(--rojo); border-color: var(--rojo); }
 .titulo-proyecto { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; white-space: nowrap; font-size: 12px; }
-#proyecto-carpeta { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.carpeta-actual { position: relative; display: flex; min-width: 0; }
+#proyecto-carpeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--texto); font-weight: 700; font-size: 12px; padding: 2px 6px; }
+#proyecto-carpeta:hover { background: var(--hover); border-color: var(--acento-borde); }
+.menu-carpeta { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; display: flex; flex-direction: column; gap: 2px; width: 230px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid var(--acento-borde); border-radius: 8px; background: var(--panel); }
 #proyecto-git { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--verde); font-size: 11px; padding: 2px 6px; }
 #proyecto-git:hover { background: var(--hover); border-color: var(--acento-borde); }
 .rama-actual { position: relative; display: flex; min-width: 0; }
@@ -120,7 +123,6 @@ button[hidden], [hidden] { display: none !important; }
 #explorador { display: flex; flex-direction: column; width: 236px; flex: 0 0 236px; min-width: 0; background: var(--panel); border-right: 1px solid var(--borde); }
 #redimensionador-lateral { flex: none; width: 6px; margin-left: -3px; margin-right: -3px; cursor: col-resize; z-index: 5; }
 #redimensionador-lateral:hover { background: var(--acento-borde); }
-#explorador-cabecera { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--borde); }
 .barra-acciones { position: relative; display: flex; align-items: center; flex: none; }
 .menu-ajustes { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 230px; padding: 6px; border: 1px solid var(--acento-borde); border-radius: 8px; background: var(--panel); }
 .menu-opcion { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--texto-secundario); font-size: 12px; text-align: left; }
@@ -131,8 +133,7 @@ button[hidden], [hidden] { display: none !important; }
 button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); background: var(--hover); }
 .menu-opcion input { accent-color: var(--verde); }
 .menu-separador { height: 1px; margin: 6px 4px; background: var(--borde); }
-.cabecera-etiqueta, .terminal-etiqueta { display: flex; align-items: center; gap: 9px; color: var(--texto-secundario); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.cabecera-etiqueta .icono { color: var(--cian); }
+.terminal-etiqueta { display: flex; align-items: center; gap: 9px; color: var(--texto-secundario); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 #arbol { flex: 1; min-height: 0; overflow: auto; padding: 12px 8px; }
 .panel-navegacion { position: relative; display: flex; justify-content: flex-start; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
 .panel-navegacion > button { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--tenue); }
@@ -148,12 +149,13 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 .git-resumen { justify-content: space-between; margin-bottom: 8px; }
 .git-rama { color: var(--verde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .git-controles { flex-wrap: wrap; margin-bottom: 10px; }
-.git-boton { padding: 4px 7px; border: 1px solid var(--borde); border-radius: 5px; background: var(--panel-elevado); color: var(--texto-secundario); font-size: 11px; }
-.git-boton:hover:not(:disabled) { color: var(--texto); border-color: var(--acento-borde); background: var(--hover); }
+.git-boton { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel-elevado); color: var(--texto-secundario); font-size: 11px; }
+.git-boton .icono { width: 13px; height: 13px; flex: none; }
+.git-boton:hover:not(:disabled) { color: var(--verde); border-color: var(--acento-borde); background: var(--hover); }
 .git-boton:disabled { opacity: .5; cursor: default; }
 .git-mensaje, .git-nueva-rama { width: 100%; min-height: 36px; padding: 8px; border: 1px solid var(--borde); border-radius: 5px; background: var(--editor); color: var(--texto); font: inherit; font-size: 11px; resize: vertical; }
 .git-mensaje:focus-visible, .git-nueva-rama:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
-.git-primario { width: 100%; margin-top: 5px; color: var(--verde); border-color: var(--acento-borde); background: var(--acento-fondo); }
+.git-primario { width: 100%; margin-top: 5px; justify-content: center; color: var(--verde); border-color: var(--acento-borde); background: var(--acento-fondo); }
 .git-subtitulo { padding: 14px 2px 6px; color: var(--tenue); font-size: 10px; letter-spacing: .05em; }
 .git-vacio, .git-error { margin: 8px 2px; color: var(--tenue); font-size: 11px; overflow-wrap: anywhere; }
 .git-error { color: var(--rojo); }

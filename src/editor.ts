@@ -105,6 +105,7 @@ function crearVista(contenedor: HTMLElement): Vista {
     minimap: { enabled: false },
     automaticLayout: true,
     scrollBeyondLastLine: false,
+    glyphMargin: true,
   });
   const vista: Vista = { editor, estados: new Map() };
   editor.onDidChangeModelContent(() => alCambiarContenido?.());
@@ -248,6 +249,19 @@ export function aplicarTransformacion(captura: { modelo: monaco.editor.ITextMode
 /** Lee el modelo incluso cuando su pestaña no está activa. */
 export function contenidoTab(tabId: number): string | null {
   return modelos.get(tabId)?.getValue() ?? null;
+}
+
+/** Modelo de una pestaña, si existe. */
+export function modeloTab(tabId: number): monaco.editor.ITextModel | null {
+  return modelos.get(tabId) ?? null;
+}
+
+/** Vistas (principal y/o división) que muestran este modelo. */
+export function vistasDe(modelo: monaco.editor.ITextModel): monaco.editor.IStandaloneCodeEditor[] {
+  const vistas: monaco.editor.IStandaloneCodeEditor[] = [];
+  if (principal && principal.editor.getModel() === modelo) vistas.push(principal.editor);
+  if (secundaria && secundaria.editor.getModel() === modelo) vistas.push(secundaria.editor);
+  return vistas;
 }
 
 /** Reemplaza el contenido del modelo sin marcarlo como cambio externo. */

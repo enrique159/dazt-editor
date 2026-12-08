@@ -169,35 +169,83 @@ export function crearPanelGit(
       if (salida !== null) { borrador = ""; dibujar(); }
     })());
     commit.classList.add("git-primario");
-    contenedor.append(mensaje, commit, elemento("div", "git-subtitulo", `CAMBIOS · ${estado.archivos.length}`));
-    if (!estado.archivos.length) contenedor.append(elemento("p", "git-vacio", "No hay cambios pendientes."));
-    for (const archivo of estado.archivos) {
-      const fila = elemento("div", "git-archivo");
-      const info = elemento("div", "git-archivo-info");
-      info.append(elemento("span", "git-codigo", `${archivo.indice}${archivo.trabajo}`));
-      const nombre = boton(archivo.ruta, archivo.origen ? `Antes: ${archivo.origen}` : archivo.ruta, () => {
-        if (estado) alAbrir(`${estado.raiz}/${archivo.ruta}`);
-      });
-      nombre.classList.add("git-nombre");
-      info.append(nombre);
-      const acciones = elemento("div", "git-archivo-acciones");
-      if (archivo.trabajo !== " " || archivo.indice === "?") {
-        acciones.append(boton("+", "Preparar archivo en disco", () => void ejecutarArchivo("preparar", archivo)));
-        acciones.append(boton("Δ", "Ver cambios pendientes", () => void (async () => {
-          const diff = await ejecutar("diff", archivo.ruta);
-          if (diff !== null) mostrarDiff(archivo, false, diff);
-        })()));
-      }
-      if (archivo.indice !== " " && archivo.indice !== "?") {
-        acciones.append(boton("−", "Retirar del área de preparación", () => void ejecutarArchivo("retirar", archivo)));
-        acciones.append(boton("Δ+", "Ver cambios preparados", () => void (async () => {
-          const diff = await ejecutar("diff_preparado", archivo.ruta);
-          if (diff !== null) mostrarDiff(archivo, true, diff);
-        })()));
-      }
-      fila.append(info, acciones);
-      contenedor.append(fila);
+    contenedor.append(mensaje, commit);
+    if (!estado.archivos.length) {
+      contenedor.append(elemento("p", "git-vacio", "No hay cambios pendientes."));
+      return;
     }
+    const preparados = estado.archivos.filter((a) => a.indice !== " " && a.indice !== "?");
+    const pendientes = estado.archivos.filter((a) => a.trabajo !== " " && !(a.indice === "?" && a.trabajo === "?"));
+    const nuevos = estado.archivos.filter((a) => a.indice === "?" && a.trabajo === "?");
+    // Insignia de estado con el color del margen del editor y del explorador.
+    const chipDe = (archivo: EntradaGit): { letra: string; clase: string } => {
+      if (archivo.indice === "?" && archivo.trabajo === "?") return { letra: "U", clase: "nuevo" };
+      if (`${archivo.indice}${archivo.trabajo}`.includes("U")) return { letra: "!", clase: "conflicto" };
+      if (archivo.indice === "A" || archivo.trabajo === "A") return { letra: "A", clase: "nuevo" };
+      if (archivo.indice === "D" || archivo.trabajo === "D") return { letra: "D", clase: "borrado" };
+      if ("RC".includes(archivo.indice) || "RC".includes(archivo.trabajo)) return { letra: "R", clase: "renombrado" };
+      return { letra: "M", clase: "mod" };
+    };
+    const accion = (href: string, titulo: string, alPulsar: () => void): HTMLButtonElement => {
+      const n = elemento("button", "git-accion");
+      n.type = "button";
+      n.title = titulo;
+      n.setAttribute("aria-label", titulo);
+      n.innerHTML = `<svg class="icono" aria-hidden="true"><use href="${href}"></use></svg>`;
+      n.onclick = alPulsar;
+      return n;
+    };
+    const fila = (archivo: EntradaGit, botones: HTMLButtonElement[]): void => {
+      const nodo = elemento("div", "git-archivo");
+      const chip = chipDe(archivo);
+      const marca = elemento("span", `git-chip ${chip.clase}`);
+      marca.textContent = chip.letra;
+      const partes = archivo.ruta.split("/");
+      const base = partes.pop() ?? archivo.ruta;
+      const dir = partes.join("/");
+      const nombre = elemento("button", "git-nombre");
+      nombre.type = "button";
+      nombre.title = archivo.origen ? `${archivo.origen} → ${archivo.ruta}` : archivo.ruta;
+      nombre.setAttribute("aria-label", `Abrir ${archivo.ruta}`);
+      const titulo = elemento("span", "git-archivo-nombre");
+      titulo.textContent = base;
+      nombre.append(titulo);
+      const detalle = dir || (archivo.origen ? `antes: ${archivo.origen}` : "");
+      if (detalle) {
+        const sub = elemento("span", "git-archivo-dir");
+        sub.textContent = detalle;
+        nombre.append(sub);
+      }
+      nombre.onclick = () => {
+        if (estado) alAbrir(`${estado.raiz}/${archivo.ruta}`);
+      };
+      const acciones = elemento("div", "git-archivo-acciones");
+      acciones.append(...botones);
+      nodo.append(marca, nombre, acciones);
+      contenedor.append(nodo);
+    };
+    const grupo = (titulo: string, lista: EntradaGit[], botones: (a: EntradaGit) => HTMLButtonElement[]): void => {
+      if (!lista.length) return;
+      contenedor.append(elemento("div", "git-subtitulo", `${titulo} · ${lista.length}`));
+      for (const archivo of lista) fila(archivo, botones(archivo));
+    };
+    grupo("Preparados", preparados, (archivo) => [
+      accion("#i-min", "Retirar del área de preparación", () => void ejecutarArchivo("retirar", archivo)),
+      accion("#i-code", "Ver cambios preparados", () => void (async () => {
+        const diff = await ejecutar("diff_preparado", archivo.ruta);
+        if (diff !== null) mostrarDiff(archivo, true, diff);
+      })()),
+    ]);
+    grupo("Cambios", pendientes, (archivo) => [
+      accion("#i-plus", "Preparar archivo en disco", () => void ejecutarArchivo("preparar", archivo)),
+      accion("#i-code", "Ver cambios pendientes", () => void (async () => {
+        const diff = await ejecutar("diff", archivo.ruta);
+        if (diff !== null) mostrarDiff(archivo, false, diff);
+      })()),
+    ]);
+    grupo("Nuevos", nuevos, (archivo) => [
+      accion("#i-plus", "Añadir archivo al repositorio", () => void ejecutarArchivo("preparar", archivo)),
+    ]);
   };
   async function abrirRamas(): Promise<void> {
     const salida = await ejecutar("ramas");

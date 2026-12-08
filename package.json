@@ -9,7 +9,7 @@
     "predev": "node scripts/copiar-iconos.mjs",
     "prebuild": "node scripts/copiar-iconos.mjs",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/sesion.test.mjs tests/iconos.test.mjs",
+    "test": "node --experimental-strip-types --test tests/sesion.test.mjs tests/iconos.test.mjs tests/gutter.test.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

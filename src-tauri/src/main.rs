@@ -38,6 +38,26 @@ fn escribir_archivo(
 }
 
 #[tauri::command]
+fn renombrar_archivo(ruta: String, nuevo: String) -> Result<String, String> {
+    archivos::renombrar(&ruta, &nuevo).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn duplicar_archivo(ruta: String) -> Result<String, String> {
+    archivos::duplicar(&ruta).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn eliminar_archivo(ruta: String) -> Result<(), String> {
+    archivos::eliminar(&ruta).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn revelar_archivo(ruta: String) -> Result<(), String> {
+    archivos::revelar(&ruta).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn buscar_proyecto(
     carpeta: String,
     consulta: String,
@@ -223,6 +243,7 @@ async fn git_accion(
             "retirar" => git::retirar(&carpeta, valor).map(|_| String::new()),
             "diff" => git::diferencia(&carpeta, valor, false),
             "diff_preparado" => git::diferencia(&carpeta, valor, true),
+            "diff_gutter" => git::diferencia_gutter(&carpeta, valor),
             "preparar_fragmento" | "retirar_fragmento" => git::aplicar_fragmento(
                 &carpeta,
                 valor,
@@ -285,6 +306,10 @@ fn main() {
             leer_archivo,
             leer_archivo_opcional,
             escribir_archivo,
+            renombrar_archivo,
+            duplicar_archivo,
+            eliminar_archivo,
+            revelar_archivo,
             pty_iniciar,
             pty_escribir,
             pty_redimensionar,

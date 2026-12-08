@@ -12,6 +12,7 @@ dazt-editor/
 │   ├── pestanas.ts          Barra de documentos abiertos
 │   ├── estado.ts            Tipos Tab/Estado
 │   ├── editor.ts            Monaco por pestaña + lenguaje por extensión
+│   ├── gutter.ts            Marcas Git en el margen (comando diff_gutter)
 │   ├── git.ts               Panel gráfico de estado y operaciones Git
 │   ├── busqueda.ts          Panel de búsqueda en el proyecto
 │   ├── abrir-rapido.ts      Selector de archivos del proyecto
@@ -19,6 +20,7 @@ dazt-editor/
 │   ├── lsp*.ts              Cliente LSP, proveedores y transporte
 │   ├── extensiones.ts       Panel y permisos de extensiones locales
 │   ├── explorador.ts        Árbol perezoso (comando listar_dir)
+│   ├── menu-contextual.ts   Menú de clic derecho + pedir nombres
 │   ├── ajustes.ts           Menú de ajustes de la barra de título
 │   ├── iconos.ts            Temas de iconos: Material, VS Code, Dazt
 │   ├── terminal.ts          xterm.js con pestañas + eventos del PTY

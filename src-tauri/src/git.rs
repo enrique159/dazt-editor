@@ -143,6 +143,94 @@ pub fn diferencia(carpeta: &str, ruta: &str, preparada: bool) -> Result<String, 
     ejecutar(&carpeta, &args)
 }
 
+/// Diferencia del archivo contra HEAD con contexto cero, para el margen del
+/// editor. Incluye lo ya preparado; los archivos sin seguimiento se comparan
+/// contra vacío para marcarlos enteros, y los ignorados devuelven vacío.
+/// Sin HEAD (repositorio recién creado) recurre a la diferencia contra el índice.
+pub fn diferencia_gutter(carpeta: &str, ruta: &str) -> Result<String, String> {
+    let carpeta = raiz(carpeta)?;
+    let literal = ruta_literal(ruta)?;
+    let estado = ejecutar(
+        &carpeta,
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--ignored",
+            "--untracked-files=all",
+            "--",
+            &literal,
+        ],
+    )?;
+    let marca: String = estado.chars().take(2).collect();
+    if marca == "!!" {
+        return Ok(String::new());
+    }
+    if marca == "??" {
+        return diferencia_contra_vacio(&carpeta, ruta);
+    }
+    let mut args = vec![
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "-U0",
+        "HEAD",
+        "--",
+    ];
+    args.push(literal.as_str());
+    match ejecutar(&carpeta, &args) {
+        Ok(diff) => Ok(diff),
+        Err(_) => {
+            let mut args = vec![
+                "diff",
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "-U0",
+                "--",
+            ];
+            args.push(literal.as_str());
+            ejecutar(&carpeta, &args)
+        }
+    }
+}
+
+/// Compara un archivo sin seguimiento contra vacío para marcarlo entero.
+/// `git diff` (y `--no-index`) devuelve 1 cuando hay diferencias: no es un error.
+fn diferencia_contra_vacio(carpeta: &str, ruta: &str) -> Result<String, String> {
+    // La ruta llega en formato POSIX (como la emite Git); se vuelve nativa.
+    let absoluta = Path::new(carpeta).join(ruta.replace('/', std::path::MAIN_SEPARATOR_STR));
+    // `NUL` es el `/dev/null` de Windows.
+    let vacio = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    let salida = Command::new("git")
+        .arg("-C")
+        .arg(carpeta)
+        .args([
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "-U0",
+            "--no-index",
+            "--",
+            vacio,
+            absoluta.to_string_lossy().as_ref(),
+        ])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("no se pudo ejecutar Git: {error}"))?;
+    if salida.status.code() == Some(1) {
+        String::from_utf8(salida.stdout).map_err(|_| "Git devolvió texto que no es UTF-8".into())
+    } else {
+        resultado(salida)
+    }
+}
+
 /// Aplica un fragmento solo si el diff sigue siendo exactamente el mostrado.
 pub fn aplicar_fragmento(
     carpeta: &str,
@@ -439,6 +527,63 @@ mod tests {
             "cambiada\n"
         );
         assert!(stash_aplicar(carpeta, 1000).is_err());
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gutter_compara_contra_head_y_archivos_nuevos() {
+        let dir = std::env::temp_dir().join(format!(
+            "dazt-git-gutter-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let carpeta = dir.to_str().unwrap();
+        ejecutar(carpeta, &["init", "-q"]).unwrap();
+        ejecutar(carpeta, &["config", "user.email", "test@example.invalid"]).unwrap();
+        ejecutar(carpeta, &["config", "user.name", "Prueba"]).unwrap();
+        fs::write(dir.join(".gitignore"), "*.log\n").unwrap();
+        fs::write(dir.join("base.txt"), "uno\ndos\ntres\n").unwrap();
+        ejecutar(carpeta, &["add", "-A"]).unwrap();
+        ejecutar(carpeta, &["commit", "-qm", "base"]).unwrap();
+        // Sin cambios no hay marcas.
+        assert_eq!(diferencia_gutter(carpeta, "base.txt").unwrap(), "");
+        fs::write(dir.join("base.txt"), "uno\nDOS\ntres\ncuatro\n").unwrap();
+        let diff = diferencia_gutter(carpeta, "base.txt").unwrap();
+        assert!(diff.contains("@@"), "sin fragmentos: {diff}");
+        assert!(diff.lines().any(|l| l == "+DOS"));
+        assert!(diff.lines().any(|l| l == "+cuatro"));
+        // Sin seguimiento se compara contra vacío: todo el archivo es nuevo.
+        fs::write(dir.join("nuevo.txt"), "a\nb\n").unwrap();
+        let diff = diferencia_gutter(carpeta, "nuevo.txt").unwrap();
+        let anadidas: Vec<_> = diff
+            .lines()
+            .filter(|l| l.starts_with('+') && !l.starts_with("+++"))
+            .collect();
+        assert_eq!(anadidas, vec!["+a", "+b"]);
+        // Lo ignorado no marca nada.
+        fs::write(dir.join("ignorado.log"), "nada\n").unwrap();
+        assert_eq!(diferencia_gutter(carpeta, "ignorado.log").unwrap(), "");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gutter_sin_head_recurre_al_indice() {
+        let dir = std::env::temp_dir().join(format!(
+            "dazt-git-gutter-sin-head-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let carpeta = dir.to_str().unwrap();
+        ejecutar(carpeta, &["init", "-q"]).unwrap();
+        ejecutar(carpeta, &["config", "user.email", "test@example.invalid"]).unwrap();
+        ejecutar(carpeta, &["config", "user.name", "Prueba"]).unwrap();
+        fs::write(dir.join("f.txt"), "uno\n").unwrap();
+        ejecutar(carpeta, &["add", "f.txt"]).unwrap();
+        fs::write(dir.join("f.txt"), "uno\ndos\n").unwrap();
+        let diff = diferencia_gutter(carpeta, "f.txt").unwrap();
+        assert!(diff.lines().any(|l| l == "+dos"), "sin diff: {diff}");
         fs::remove_dir_all(&dir).ok();
     }
 

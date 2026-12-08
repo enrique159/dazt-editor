@@ -18,9 +18,13 @@ import {
   fijarLenguaje,
   mostrarTab,
   irAUbicacion,
+  modeloTab,
   reemplazarEnVistas,
+  vistasDe,
 } from "./editor";
-import { dibujarArbol } from "./explorador";
+import { analizarDiff, mostrarGutter, ocultarGutter } from "./gutter";
+import { dibujarArbol, type Entrada } from "./explorador";
+import { mostrarMenuContextual, pedirTexto, type ItemMenu } from "./menu-contextual";
 import { esTemaVisual } from "./temas";
 import { iniciarAjustes } from "./ajustes";
 import { fijarTemaIconos, iniciarIconos, temaIconosActual } from "./iconos";
@@ -70,6 +74,9 @@ function nombreBase(ruta: string): string {
 }
 
 let ramaGit: string | null = null;
+let raizGit: string | null = null;
+let secuenciaGutter = 0;
+let temporizadorGutter: number | undefined;
 
 function actualizarBarraTitulo(git: EstadoGit | null): void {
   const carpeta = $("proyecto-carpeta");
@@ -154,6 +161,57 @@ function refrescarPestanas(): void {
   $("contexto-lenguaje").textContent = etiqueta;
   $("archivo-actual").textContent = tituloTab(tab, false);
   respaldo.programar();
+  refrescarGutter();
+}
+
+/** Ruta del tab relativa a la raíz Git, en formato POSIX, o `null` si no aplica. */
+function relativaGit(raiz: string, ruta: string): string | null {
+  const normalizada = raiz.replaceAll("\\", "/").replace(/\/+$/, "");
+  const absoluta = ruta.replaceAll("\\", "/");
+  return absoluta.startsWith(`${normalizada}/`) ? absoluta.slice(normalizada.length + 1) : null;
+}
+
+/** Recalcula el margen Git con antirrebote: cada tecla solo oculta, el IPC espera. */
+function refrescarGutter(): void {
+  window.clearTimeout(temporizadorGutter);
+  temporizadorGutter = window.setTimeout(() => void refrescarGutterAhora(), 250);
+}
+
+async function refrescarGutterAhora(): Promise<void> {
+  const tab = tabActual(estado);
+  const id = ++secuenciaGutter;
+  const modelo = tab.ruta ? modeloTab(tab.id) : null;
+  // Sin archivo, sin repo o con ediciones pendientes no hay nada que pintar.
+  if (!modelo || !tab.ruta || !estado.carpeta || !raizGit) {
+    if (modelo) ocultarGutter(vistasDe(modelo), modelo);
+    return;
+  }
+  if (estaModificada(tab)) {
+    ocultarGutter(vistasDe(modelo), modelo);
+    return;
+  }
+  const relativa = relativaGit(raizGit, tab.ruta);
+  if (!relativa) {
+    ocultarGutter(vistasDe(modelo), modelo);
+    return;
+  }
+  try {
+    // `diff_gutter` es una acción de `git_accion`, no un comando propio.
+    const diff = await invoke<string>("git_accion", {
+      carpeta: estado.carpeta,
+      accion: "diff_gutter",
+      argumento: relativa,
+      fragmento: null,
+      version: null,
+    });
+    const actual = estado.tabs.find((otra) => otra.id === tab.id);
+    if (id !== secuenciaGutter || !actual || actual.ruta !== tab.ruta ||
+      modelo.isDisposed() || modeloTab(tab.id) !== modelo || estaModificada(actual)) return;
+    mostrarGutter(vistasDe(modelo), modelo, analizarDiff(diff));
+  } catch (error) {
+    // El margen es decorativo: no ensucia la barra, pero queda en consola.
+    console.warn("margen Git no disponible:", error);
+  }
 }
 
 async function abrirRuta(ruta: string): Promise<boolean> {
@@ -291,7 +349,133 @@ function refrescarExplorador(): void {
     $("btn-abrir-carpeta-vacio").onclick = () => void abrirCarpeta();
     return;
   }
-  dibujarArbol(arbol, estado.carpeta, expandidos, (ruta) => void abrirRuta(ruta), refrescarExplorador);
+  dibujarArbol(arbol, estado.carpeta, expandidos, (ruta) => void abrirRuta(ruta), refrescarExplorador, (x, y, entrada) => abrirMenuNodo(x, y, entrada));
+}
+
+/** Comprueba si `ruta` cuelga de `dir` (con separadores de cualquier SO). */
+function esSubruta(ruta: string, dir: string): boolean {
+  const normalizada = dir.replaceAll("\\", "/").replace(/\/+$/, "");
+  return ruta.replaceAll("\\", "/").startsWith(`${normalizada}/`);
+}
+
+/** Menú de clic derecho sobre un archivo o carpeta del explorador. */
+function abrirMenuNodo(x: number, y: number, entrada: Entrada): void {
+  const items: ItemMenu[] = [];
+  if (!entrada.es_dir) {
+    items.push({ etiqueta: "Abrir", icono: "#i-file", accion: () => void abrirRuta(entrada.ruta) });
+  }
+  items.push({
+    etiqueta: "Mostrar en el sistema", icono: "#i-folder",
+    accion: () => void (async () => {
+      try {
+        await invoke("revelar_archivo", { ruta: entrada.ruta });
+      } catch (e) {
+        ponerEstado(`error al mostrar en el sistema: ${e}`);
+      }
+    })(),
+  });
+  items.push({ separador: true });
+  items.push({
+    etiqueta: "Renombrar", icono: "#i-lapiz",
+    accion: () => void renombrarNodo(entrada),
+  });
+  items.push({
+    etiqueta: "Duplicar", icono: "#i-duplicar",
+    accion: () => void (async () => {
+      try {
+        const destino = await invoke<string>("duplicar_archivo", { ruta: entrada.ruta });
+        ponerEstado(`duplicado: ${destino}`);
+      } catch (e) {
+        ponerEstado(`error al duplicar: ${e}`);
+        return;
+      }
+      refrescarExplorador();
+      actualizarBusqueda();
+      void refrescarGit();
+    })(),
+  });
+  items.push({
+    etiqueta: "Copiar ruta", icono: "#i-portapapeles",
+    accion: () => void (async () => {
+      try {
+        await navigator.clipboard.writeText(entrada.ruta);
+        ponerEstado("ruta copiada al portapapeles");
+      } catch {
+        ponerEstado("error al copiar la ruta");
+      }
+    })(),
+  });
+  items.push({ separador: true });
+  items.push({
+    etiqueta: "Eliminar", icono: "#i-close", peligro: true,
+    accion: () => void eliminarNodo(entrada),
+  });
+  mostrarMenuContextual(x, y, items);
+}
+
+async function renombrarNodo(entrada: Entrada): Promise<void> {
+  const actual = nombreBase(entrada.ruta);
+  const nuevo = await pedirTexto(entrada.es_dir ? "Renombrar carpeta" : "Renombrar archivo", actual);
+  if (!nuevo || nuevo === actual) return;
+  let destino: string;
+  try {
+    destino = await invoke<string>("renombrar_archivo", { ruta: entrada.ruta, nuevo });
+  } catch (e) {
+    ponerEstado(`error al renombrar: ${e}`);
+    return;
+  }
+  // Las pestañas y el árbol siguen a la ruta nueva.
+  for (const tab of estado.tabs) {
+    if (tab.ruta === entrada.ruta) {
+      tab.ruta = destino;
+      fijarLenguaje(tab.id, destino);
+    } else if (tab.ruta && esSubruta(tab.ruta, entrada.ruta)) {
+      tab.ruta = destino + tab.ruta.slice(entrada.ruta.length);
+      fijarLenguaje(tab.id, tab.ruta);
+    }
+  }
+  if (entrada.es_dir) {
+    for (const ruta of [...expandidos]) {
+      if (ruta === entrada.ruta || esSubruta(ruta, entrada.ruta)) {
+        expandidos.delete(ruta);
+        expandidos.add(destino + ruta.slice(entrada.ruta.length));
+      }
+    }
+  }
+  refrescarExplorador();
+  refrescarPestanas();
+  actualizarBusqueda();
+  void refrescarGit();
+  ponerEstado(`renombrado: ${destino}`);
+}
+
+async function eliminarNodo(entrada: Entrada): Promise<void> {
+  const confirmado = await ask(`¿Eliminar ${nombreBase(entrada.ruta)} permanentemente?`, {
+    title: "Eliminar", kind: "warning", okLabel: "Eliminar", cancelLabel: "Cancelar",
+  });
+  if (!confirmado) return;
+  try {
+    await invoke("eliminar_archivo", { ruta: entrada.ruta });
+  } catch (e) {
+    ponerEstado(`error al eliminar: ${e}`);
+    return;
+  }
+  for (const tab of [...estado.tabs]) {
+    if (tab.ruta && (tab.ruta === entrada.ruta || esSubruta(tab.ruta, entrada.ruta))) {
+      const indice = estado.tabs.indexOf(tab);
+      if (indice >= 0) await cerrarTab(indice);
+    }
+  }
+  if (entrada.es_dir) {
+    for (const ruta of [...expandidos]) {
+      if (ruta === entrada.ruta || esSubruta(ruta, entrada.ruta)) expandidos.delete(ruta);
+    }
+  }
+  refrescarExplorador();
+  refrescarPestanas();
+  actualizarBusqueda();
+  void refrescarGit();
+  ponerEstado(`eliminado: ${entrada.ruta}`);
 }
 
 const terminales = new Map<number, { vista: HTMLElement; boton: HTMLButtonElement }>();
@@ -642,7 +826,11 @@ function arrancar(): void {
       title: "Cambios sin guardar", kind: "warning", okLabel: "Continuar", cancelLabel: "Cancelar",
     });
   };
-  refrescarGit = crearPanelGit($("git"), () => estado.carpeta, ponerEstado, (ruta) => void abrirRuta(ruta), confirmarGit, (git) => actualizarBarraTitulo(git));
+  refrescarGit = crearPanelGit($("git"), () => estado.carpeta, ponerEstado, (ruta) => void abrirRuta(ruta), confirmarGit, (git) => {
+    actualizarBarraTitulo(git);
+    raizGit = git ? git.raiz : null;
+    refrescarGutter();
+  });
   crearMenuRamas(
     $("proyecto-git") as HTMLButtonElement,
     $("menu-ramas"),

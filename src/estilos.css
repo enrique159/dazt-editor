@@ -133,6 +133,11 @@ button[hidden], [hidden] { display: none !important; }
 button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); background: var(--hover); }
 .menu-opcion input { accent-color: var(--verde); }
 .menu-separador { height: 1px; margin: 6px 4px; background: var(--borde); }
+.menu-contextual { position: fixed; z-index: 80; min-width: 220px; max-width: 300px; padding: 6px; border: 1px solid var(--acento-borde); border-radius: 8px; background: var(--panel); }
+.menu-contextual .menu-opcion .icono { width: 14px; height: 14px; flex: none; color: var(--tenue); }
+.menu-contextual .menu-opcion:hover .icono { color: inherit; }
+.menu-contextual .menu-opcion.peligro { color: var(--rojo); }
+.menu-contextual .menu-opcion.peligro:hover { color: var(--rojo); }
 .terminal-etiqueta { display: flex; align-items: center; gap: 9px; color: var(--texto-secundario); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 #arbol { flex: 1; min-height: 0; overflow: auto; padding: 12px 8px; }
 .panel-navegacion { position: relative; display: flex; justify-content: flex-start; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
@@ -145,7 +150,7 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 .menu-herramientas.alinear-izquierda { left: 8px; right: auto; }
 .menu-herramientas .menu-opcion.activa { color: var(--verde); }
 #git { flex: 1; min-height: 0; overflow: auto; padding: 10px 8px; }
-.git-resumen, .git-archivo-info, .git-archivo-acciones, .git-controles { display: flex; align-items: center; gap: 4px; }
+.git-resumen, .git-archivo-acciones, .git-controles { display: flex; align-items: center; gap: 4px; }
 .git-resumen { justify-content: space-between; margin-bottom: 8px; }
 .git-rama { color: var(--verde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .git-controles { flex-wrap: wrap; margin-bottom: 10px; }
@@ -159,11 +164,23 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 .git-subtitulo { padding: 14px 2px 6px; color: var(--tenue); font-size: 10px; letter-spacing: .05em; }
 .git-vacio, .git-error { margin: 8px 2px; color: var(--tenue); font-size: 11px; overflow-wrap: anywhere; }
 .git-error { color: var(--rojo); }
-.git-archivo { padding: 6px 3px; border-bottom: 1px solid var(--borde); }
-.git-archivo-info { min-width: 0; }
-.git-codigo { flex: none; color: var(--amarillo); font-size: 10px; white-space: pre; }
-.git-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; white-space: nowrap; background: transparent; border-color: transparent; }
-.git-archivo-acciones { justify-content: flex-end; padding-top: 3px; }
+.git-archivo { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; border-bottom: 1px solid var(--borde); }
+.git-archivo:hover { background: var(--hover); }
+.git-chip { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--borde); border-radius: 6px; font-size: 11px; font-weight: 700; }
+.git-chip.nuevo { color: var(--verde); }
+.git-chip.mod { color: var(--amarillo); }
+.git-chip.borrado, .git-chip.conflicto { color: var(--rojo); }
+.git-chip.renombrado { color: var(--cian); }
+.git-nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 1px; padding: 2px 4px; border: 1px solid transparent; border-radius: 5px; background: transparent; text-align: left; }
+.git-nombre:hover { border-color: var(--acento-borde); background: var(--hover); }
+.git-archivo-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); font-size: 12px; }
+.git-archivo-dir { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tenue); font-size: 10px; }
+.git-archivo-acciones { opacity: 0; }
+.git-archivo:hover .git-archivo-acciones, .git-archivo:focus-within .git-archivo-acciones { opacity: 1; }
+@media (hover: none) { .git-archivo .git-archivo-acciones { opacity: 1; } }
+.git-accion { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--tenue); }
+.git-accion:hover { color: var(--verde); background: var(--hover); border-color: var(--acento-borde); }
+.git-accion .icono { width: 14px; height: 14px; }
 .git-dialogo { width: min(800px, 90vw); max-height: 80vh; padding: 0; border: 1px solid var(--acento-borde); border-radius: 8px; background: var(--panel); color: var(--texto); }
 .git-dialogo::backdrop { background: rgba(0, 0, 0, .55); }
 .git-dialogo-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--borde); }
@@ -193,6 +210,9 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 #arbol .nodo.abierto .flecha { transform: rotate(90deg); }
 #arbol .nodo-nombre { overflow: hidden; text-overflow: ellipsis; }
 #arbol .nodo.error { color: var(--rojo); white-space: normal; overflow-wrap: anywhere; }
+#arbol .nodo.ignorado { opacity: .45; }
+#arbol .nodo.nuevo > .nodo-nombre { color: var(--verde); }
+#arbol .nodo.modificado > .nodo-nombre { color: var(--amarillo); }
 
 #area-editor { display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--editor); }
 #pestanas { display: flex; align-items: end; gap: 0; flex: none; min-height: 35px; padding: 0; overflow-x: auto; overflow-y: hidden; background: var(--pestanas); border-bottom: 1px solid var(--borde); }
@@ -212,6 +232,11 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 #editores { display: flex; flex: 1; min-width: 0; min-height: 0; }
 #editor { flex: 1; min-height: 0; min-width: 0; }
 #editor-secundario { flex: 1; min-width: 0; min-height: 0; border-left: 1px solid var(--acento-borde); }
+/* Margen Git: barra fina en el carril de glifos (nuevo/modificado/eliminado). */
+.gutter-marca { width: 3px !important; margin-left: 7px; }
+.gutter-nuevo { background: var(--verde); }
+.gutter-modificado { background: var(--amarillo); }
+.gutter-eliminado { background: var(--rojo); }
 #editores.dividido #editor { flex: 0 0 auto; width: 50%; overflow: hidden; resize: horizontal; }
 #editores.dividido.vertical { flex-direction: column; }
 #editores.dividido.vertical #editor { width: 100%; height: 50%; resize: vertical; }

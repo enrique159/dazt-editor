@@ -114,7 +114,8 @@ button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); backgro
 .cabecera-etiqueta .icono { color: var(--cian); }
 #arbol { flex: 1; min-height: 0; overflow: auto; padding: 12px 8px; }
 .panel-navegacion { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
-.panel-navegacion button { flex: 1; padding: 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--tenue); font-size: 11px; }
+.panel-navegacion button { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--tenue); }
+.panel-navegacion button .icono { width: 15px; height: 15px; }
 .panel-navegacion button:hover, .panel-navegacion button.activo { color: var(--verde); background: var(--acento-fondo); border-color: var(--acento-borde); }
 #git { flex: 1; min-height: 0; overflow: auto; padding: 10px 8px; }
 .git-resumen, .git-archivo-info, .git-archivo-acciones, .git-controles { display: flex; align-items: center; gap: 4px; }

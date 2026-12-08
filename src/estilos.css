@@ -99,10 +99,17 @@ button[hidden], [hidden] { display: none !important; }
 
 #medio { display: flex; flex: 1; min-height: 0; }
 #explorador { display: flex; flex-direction: column; width: 236px; flex: 0 0 236px; min-width: 0; background: var(--panel); border-right: 1px solid var(--borde); }
-#explorador-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--borde); }
-.selector-iconos { max-width: 96px; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 5px; background: var(--panel-elevado); color: var(--texto-secundario); font: inherit; font-size: 11px; }
-.selector-iconos:hover { color: var(--texto); border-color: var(--acento-borde); }
-.selector-iconos:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+#explorador-cabecera { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--borde); }
+.barra-acciones { position: relative; display: flex; align-items: center; flex: none; }
+.menu-ajustes { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 230px; padding: 6px; border: 1px solid var(--acento-borde); border-radius: 8px; background: var(--panel); }
+.menu-opcion { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--texto-secundario); font-size: 12px; text-align: left; }
+.menu-grupo { position: relative; }
+.menu-padre .menu-actual { margin-left: auto; color: var(--tenue); font-size: 11px; }
+.menu-padre .menu-flecha { width: 12px; height: 12px; color: var(--tenue); transform: rotate(180deg); }
+.submenu { position: absolute; top: -7px; right: calc(100% + 6px); z-index: 50; min-width: 170px; padding: 6px; border: 1px solid var(--acento-borde); border-radius: 8px; background: var(--panel); }
+button.menu-opcion:hover, label.menu-opcion:hover { color: var(--texto); background: var(--hover); }
+.menu-opcion input { accent-color: var(--verde); }
+.menu-separador { height: 1px; margin: 6px 4px; background: var(--borde); }
 .cabecera-etiqueta, .terminal-etiqueta { display: flex; align-items: center; gap: 9px; color: var(--texto-secundario); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .cabecera-etiqueta .icono { color: var(--cian); }
 #arbol { flex: 1; min-height: 0; overflow: auto; padding: 12px 8px; }

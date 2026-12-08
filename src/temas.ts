@@ -4,16 +4,30 @@ import { aplicarTemaTerminal } from "./terminal";
 import { invoke } from "@tauri-apps/api/core";
 
 type Tema = "bosque" | "medianoche" | "papel" | "nieve";
-type Preferencia = Tema | "sistema";
+export type TemaVisual = Tema | "sistema";
 const clave = "dazt-tema";
-const preferencias: readonly string[] = ["sistema", "bosque", "medianoche", "papel", "nieve"];
+const preferencias: ReadonlyArray<TemaVisual> = ["sistema", "bosque", "medianoche", "papel", "nieve"];
+
+export function esTemaVisual(valor: string): valor is TemaVisual {
+  return (preferencias as ReadonlyArray<string>).includes(valor);
+}
+
+/** Preferencia guardada sin lanzar si el almacenamiento falla. */
+export function leerPreferenciaTema(): TemaVisual {
+  try {
+    const guardada = localStorage.getItem(clave);
+    if (guardada && esTemaVisual(guardada)) return guardada;
+  } catch {
+    /* almacenamiento no disponible: tema por defecto */
+  }
+  return "bosque";
+}
 
 export function iniciarTemas(alError: (mensaje: string) => void): (valor: string) => void {
   const sistema = window.matchMedia("(prefers-color-scheme: dark)");
-  let preferencia: Preferencia = "bosque";
+  let preferencia: TemaVisual = "bosque";
   try {
-    const guardada = localStorage.getItem(clave);
-    if (guardada && preferencias.includes(guardada)) preferencia = guardada as Preferencia;
+    preferencia = leerPreferenciaTema();
   } catch {
     alError("error: no se pudo leer la preferencia de tema");
   }
@@ -40,8 +54,8 @@ export function iniciarTemas(alError: (mensaje: string) => void): (valor: string
     if (preferencia === "sistema") aplicar();
   });
   return (valor: string) => {
-    if (!preferencias.includes(valor)) return;
-    preferencia = valor as Preferencia;
+    if (!esTemaVisual(valor)) return;
+    preferencia = valor;
     aplicar();
     actualizarMenu();
     try {

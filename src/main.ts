@@ -21,7 +21,9 @@ import {
   reemplazarEnVistas,
 } from "./editor";
 import { dibujarArbol } from "./explorador";
-import { esTemaIconos, fijarTemaIconos, iniciarIconos, leerTemaGuardado } from "./iconos";
+import { esTemaVisual } from "./temas";
+import { iniciarAjustes } from "./ajustes";
+import { fijarTemaIconos, iniciarIconos, temaIconosActual } from "./iconos";
 import { crearPanelGit, type EstadoGit } from "./git";
 import { crearPanelBusqueda } from "./busqueda";
 import { abrirSelector } from "./abrir-rapido";
@@ -331,13 +333,17 @@ function arrancar(): void {
     respaldo.programar();
   });
   const seleccionarTema = iniciarTemas(ponerEstado);
-  const selectorIconos = $("selector-iconos") as HTMLSelectElement;
-  selectorIconos.value = leerTemaGuardado();
-  selectorIconos.onchange = () => {
-    if (!esTemaIconos(selectorIconos.value)) return;
-    fijarTemaIconos(selectorIconos.value, ponerEstado);
-    refrescarExplorador();
-  };
+  const ajustes = iniciarAjustes({
+    alCambiarTema: (tema) => {
+      seleccionarTema(tema);
+      ajustes.sincronizar(tema, temaIconosActual());
+    },
+    alCambiarIconos: (id) => {
+      fijarTemaIconos(id, ponerEstado);
+      refrescarExplorador();
+    },
+    alElegirAccion: (id) => manejarAccion(id),
+  });
   void iniciarIconos(ponerEstado).then(() => refrescarExplorador());
   let divisionRecuperada: Sesion["division"];
   try {
@@ -422,7 +428,10 @@ function arrancar(): void {
   $("btn-term-limpiar").onclick = () => limpiarTerminal();
   const manejarAccion = (payload: string): void => {
     if (payload.startsWith("tema-")) {
-      seleccionarTema(payload.slice(5));
+      const tema = payload.slice(5);
+      if (!esTemaVisual(tema)) return;
+      seleccionarTema(tema);
+      ajustes.sincronizar(tema, temaIconosActual());
       return;
     }
     switch (payload) {

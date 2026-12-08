@@ -39,8 +39,8 @@ predeterminado.
 
 ## Organización y estados
 
-- Menú nativo para archivos, temas y terminal; barra superior con marca,
-  explorador lateral y pestañas sobre el editor.
+- Menú nativo para archivos, temas y terminal; barra superior con marca
+  y botón de ajustes, explorador lateral y pestañas sobre el editor.
 - El explorador vacío ofrece abrir una carpeta; la terminal aparece en el panel inferior.
 - La pestaña activa tiene superficie propia y un acento verde. Los cambios sin
   guardar se señalan en amarillo y con `●`.

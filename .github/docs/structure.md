@@ -19,6 +19,7 @@ dazt-editor/
 │   ├── lsp*.ts              Cliente LSP, proveedores y transporte
 │   ├── extensiones.ts       Panel y permisos de extensiones locales
 │   ├── explorador.ts        Árbol perezoso (comando listar_dir)
+│   ├── ajustes.ts           Menú de ajustes de la barra de título
 │   ├── iconos.ts            Temas de iconos: Material, VS Code, Dazt
 │   ├── terminal.ts          xterm.js + eventos del PTY
 │   ├── temas.ts             Preferencia de tema y sincronización visual
@@ -59,6 +60,7 @@ dazt-editor/
 | Quiero… | Va en… |
 |---|---|
 | Cambiar el layout o la estética | `index.html` + `src/estilos.css` |
+| Cambiar el menú de ajustes | `src/ajustes.ts` + `index.html` + `src/estilos.css` |
 | Añadir una acción o atajo | `src-tauri/src/menu.rs` + `src/main.ts` |
 | Cambiar qué guarda un tab | `src/editor.ts` + `src-tauri/src/archivos.rs` |
 | Tocar el árbol de carpetas | `src/explorador.ts` |

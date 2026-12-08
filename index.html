@@ -21,6 +21,7 @@
       <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
       <symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
       <symbol id="i-restaurar" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4v10a2 2 0 0 1-2 2H8"/><rect x="4" y="8" width="12" height="12" rx="1"/></symbol>
+      <symbol id="i-ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
     </svg>
     <div id="app">
       <header id="barra-superior" data-tauri-drag-region="deep">
@@ -33,16 +34,37 @@
           <span id="proyecto-carpeta">Sin carpeta</span>
           <span id="proyecto-git" hidden></span>
         </div>
+        <div class="barra-acciones">
+          <button id="btn-ajustes" class="boton-icono" title="Ajustes" aria-label="Ajustes" aria-haspopup="menu" aria-expanded="false"><svg class="icono" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
+          <div id="menu-ajustes" class="menu-ajustes" role="menu" aria-label="Ajustes" hidden>
+            <div class="menu-grupo">
+              <button type="button" class="menu-opcion menu-padre" data-submenu="submenu-tema" aria-haspopup="menu" aria-expanded="false"><span>Tema</span><span class="menu-actual" id="menu-tema-actual"></span><svg class="icono menu-flecha" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+              <div id="submenu-tema" class="submenu" role="menu" aria-label="Tema" hidden>
+                <label class="menu-opcion"><input type="radio" name="ajuste-tema" value="sistema">Sistema</label>
+                <label class="menu-opcion"><input type="radio" name="ajuste-tema" value="bosque">Bosque</label>
+                <label class="menu-opcion"><input type="radio" name="ajuste-tema" value="medianoche">Medianoche</label>
+                <label class="menu-opcion"><input type="radio" name="ajuste-tema" value="papel">Papel</label>
+                <label class="menu-opcion"><input type="radio" name="ajuste-tema" value="nieve">Nieve</label>
+              </div>
+            </div>
+            <div class="menu-grupo">
+              <button type="button" class="menu-opcion menu-padre" data-submenu="submenu-iconos" aria-haspopup="menu" aria-expanded="false"><span>Iconos</span><span class="menu-actual" id="menu-iconos-actual"></span><svg class="icono menu-flecha" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+              <div id="submenu-iconos" class="submenu" role="menu" aria-label="Iconos" hidden>
+                <label class="menu-opcion"><input type="radio" name="ajuste-iconos" value="material">Material</label>
+                <label class="menu-opcion"><input type="radio" name="ajuste-iconos" value="vscode">VS Code</label>
+                <label class="menu-opcion"><input type="radio" name="ajuste-iconos" value="dazt">Dazt</label>
+              </div>
+            </div>
+            <div class="menu-separador"></div>
+            <button type="button" class="menu-opcion" data-accion="lenguaje-configurar">Servidores de lenguaje…</button>
+            <button type="button" class="menu-opcion" data-accion="extensiones-abrir">Extensiones locales…</button>
+          </div>
+        </div>
       </header>
       <div id="medio">
         <aside id="explorador">
           <div id="explorador-cabecera">
             <span class="cabecera-etiqueta"><svg class="icono"><use href="#i-folder"/></svg> Explorador</span>
-            <select id="selector-iconos" class="selector-iconos" title="Tema de iconos" aria-label="Tema de iconos">
-              <option value="material">Material</option>
-              <option value="vscode">VS Code</option>
-              <option value="dazt">Dazt</option>
-            </select>
             <button id="btn-cerrar-carpeta" class="boton-icono" title="Cerrar carpeta" aria-label="Cerrar carpeta" hidden><svg class="icono"><use href="#i-close"/></svg></button>
           </div>
           <nav class="panel-navegacion" aria-label="Panel lateral">
